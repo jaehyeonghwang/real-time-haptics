@@ -118,7 +118,7 @@ HandCamera (64×64 손 주변) ─▶ FeaturePass (몇 프레임 지연) ──�
   - `ParticleHook`: 방출 시작(지속 이벤트)과 버스트.
   - `ActivationHook`: 트리거 값.
   - 그 밖의 데모 이벤트(Custom): 심장 박동, 화면 재생 중, 액체 출렁임.
-- **화면에서 뽑는 값**: `handCamera` 설정(기본 64×64, `HandCentered` = 쥔 지점 주변 반경 0.2 m, DoG 8 Hz → 필터 지연 약 67 ms).
+- **화면에서 뽑는 값**: `handCamera` 설정(기본 64×64, `MultiView` = 물체 둘레 직교 카메라 3대, DoG 8 Hz → 필터 지연 약 67 ms). `HandCentered`(쥔 지점 주변 반경 0.2 m)로 바꿀 수 있음.
 - **합성** (`HapticHybridSynth`): 출력 = max(시작 진동, 게이트 × 화면 꼬리).
   - 시작 진동(엔진 값)은 화면 곡선이 따라올 때까지(측정한 파이프라인 지연) 유지했다가 `onsetFadeSec`로 줄어듭니다.
   - 게이트는 단발 이벤트 뒤 `tailWindowSec`(0.6 s) 동안, 지속 이벤트는 이어지는 동안 + `sustainReleaseSec` 동안 열립니다.
@@ -190,7 +190,8 @@ MultiView에서 주의할 점:
 **Synthesis** — `envelopeMode` (SlidingMinMax = 원본 / Absolute = 물체 간 비교용), 220 Hz / 180 Hz, 노이즈 게이트, 출력 게인
 
 **Lens** (`HapticLensLens`) — `mode`
-- `ObjectCentered` (기본): 물체를 화면 중앙에 고정 → 손 이동은 제거, **물체 고유의 움직임**만.
+- `MultiView` (기본): 물체 둘레 직교 카메라 3대, 신호를 합침 (위 렌즈 프레이밍 표 참고).
+- `ObjectCentered`: 물체를 화면 중앙에 고정 → 손 이동은 제거, **물체 고유의 움직임**만.
 - `HeadView`: 머리 시점 고정 FOV, ROI가 물체를 따라 이동 → 손/팔 움직임도 포함 (원본의 "고정 영상 위 영역"에 가장 가까움).
 - `isolateTarget`: 물체만 렌더 (배경·손 제거). 끄면 배경 움직임도 ROI에 섞입니다.
 

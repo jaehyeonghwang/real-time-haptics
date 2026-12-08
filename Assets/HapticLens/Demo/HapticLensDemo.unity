@@ -2294,7 +2294,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6b363da064eed56488fd296e593f8b2d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: HapticLens.Runtime::HapticLens.HapticLensLens
-  mode: 0
+  mode: 4
   viewCamera: {fileID: 902282358}
   headViewFov: 70
   isolateTarget: 1

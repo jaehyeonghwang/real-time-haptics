@@ -98,6 +98,7 @@ namespace HapticLens.EditorTools
             var lensGo = new GameObject("Smoke Lens");
             var lens = lensGo.AddComponent<HapticLensLens>();
             lens.viewCamera = view;
+            lens.mode = LensMode.ObjectCentered; // single-view check of the core pipeline
             var settings = new AnalysisSettings { algorithm = algorithm };
             lens.Configure(settings.Size);
             var xs = new ExtractionSettings();

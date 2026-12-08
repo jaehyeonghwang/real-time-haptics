@@ -139,7 +139,7 @@ namespace HapticLens
     [Serializable]
     public class HandCameraSettings
     {
-        public LensMode lensMode = LensMode.HandCentered;
+        public LensMode lensMode = LensMode.MultiView;
         [Tooltip("HandCamera image size (64 x 64 in the design).")]
         public AnalysisResolution resolution = AnalysisResolution.R64;
         [Tooltip("HandCentered: radius around the hand that the image covers, metres.")]

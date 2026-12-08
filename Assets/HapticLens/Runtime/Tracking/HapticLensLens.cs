@@ -11,7 +11,7 @@ namespace HapticLens
     /// </summary>
     public class HapticLensLens : MonoBehaviour
     {
-        public LensMode mode = LensMode.ObjectCentered;
+        public LensMode mode = LensMode.MultiView;
 
         [Tooltip("The user's view camera (HMD). Empty = Camera.main.")]
         public Camera viewCamera;
