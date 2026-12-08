@@ -45,7 +45,15 @@ namespace HapticLens
         public ComputeShader fftShader;
         public ComputeShader motionShader;
 
+        /// <summary>The pipeline of the first view (the only one unless the lens mode is MultiView).</summary>
         public HapticLensMotionGPU Pipeline => _gpu;
+        /// <summary>Framing in use: <see cref="HapticLensLens.mode"/> in Baseline, the hand camera's in GatedHybrid.</summary>
+        public LensMode ActiveLensMode => IsBaseline ? (lens != null ? lens.mode : LensMode.ObjectCentered) : handCamera.lensMode;
+        /// <summary>Number of analysed views (3 in MultiView, otherwise 1).</summary>
+        public int ViewCount => _views.Length;
+        public HapticLensMotionGPU ViewPipeline(int i) => i >= 0 && i < _views.Length ? _views[i].gpu : null;
+        /// <summary>Normalised signal of view i at the last frame (-1 when that view did not see the region).</summary>
+        public float ViewSignal(int i) => i >= 0 && i < _views.Length ? _views[i].signal : -1f;
         public HapticLensTarget ActiveTarget => _target;
         public HapticHand ActiveHand => _hand;
         public HapticFrame LastFrame { get; private set; }
@@ -74,9 +82,31 @@ namespace HapticLens
         /// <summary>Raised on the main thread for every synthesised frame.</summary>
         public event Action<HapticFrame> FrameReady;
 
+        /// <summary>One analysed camera image: its own GPU pipeline (temporal history) and normalisation window.</summary>
+        sealed class View
+        {
+            public HapticLensMotionGPU gpu;
+            public MotionSignalExtractor extractor;
+            public float signal = -1f;
+        }
+
+        /// <summary>Statistics of one analysis tick, collected from every view's readback.</summary>
+        sealed class PendingTick
+        {
+            public int tick, epoch, remaining;
+            public double captureTime;
+            public HapticHand hand;
+            public float period;
+            public bool failed;
+            public float[][] stats;
+            public bool[] seen;
+        }
+
+        View[] _views = new View[0];
         HapticLensMotionGPU _gpu;
         CommandBuffer _cmd;
-        readonly MotionSignalExtractor _extractor = new MotionSignalExtractor();
+        MotionSignalExtractor _extractor = new MotionSignalExtractor();
+        float _calibrationPeak;
         readonly HapticSignalSynthesizer _synth = new HapticSignalSynthesizer();
         HapticLensTarget _target;
         HapticHand _hand;
@@ -84,7 +114,6 @@ namespace HapticLens
         int _tick;
         int _epoch;
         HapticPipelineMode _lastMode;
-        float[] _statsScratch = new float[16];
         string _configKey;
 
         void OnEnable()
@@ -103,8 +132,7 @@ namespace HapticLens
         void OnDisable()
         {
             SilenceAll();
-            _gpu?.Dispose();
-            _gpu = null;
+            DisposeViews();
             _cmd?.Release();
             _cmd = null;
             _configKey = null;
@@ -114,36 +142,65 @@ namespace HapticLens
         [ContextMenu("Rebuild Pipeline")]
         public void Rebuild()
         {
-            _gpu?.Dispose();
-            _gpu = null;
+            DisposeViews();
             LastError = null;
             try
             {
                 var a = EffectiveAnalysis;
-                _gpu = new HapticLensMotionGPU(fftShader, motionShader, a);
-                if (lens != null) lens.Configure(a.Size);
+                int n = WantedViewCount;
+                var views = new View[n];
+                long bytes = 0;
+                for (int i = 0; i < n; i++)
+                {
+                    views[i] = new View
+                    {
+                        gpu = new HapticLensMotionGPU(fftShader, motionShader, a),
+                        extractor = new MotionSignalExtractor(),
+                    };
+                    bytes += views[i].gpu.GpuBytes;
+                }
+                _views = views;
+                _gpu = views[0].gpu;
+                _extractor = views[0].extractor;
+                if (lens != null) lens.Configure(a.Size, n);
                 _configKey = ConfigKey();
-                Debug.Log($"[HapticLens] Pipeline ready ({mode}): {a.Size}x{a.Size}, {_gpu.Pyramid.NumLevels} levels x " +
+                Debug.Log($"[HapticLens] Pipeline ready ({mode}, {ActiveLensMode}{(n > 1 ? $", {n} views" : "")}): " +
+                          $"{a.Size}x{a.Size}, {_gpu.Pyramid.NumLevels} levels x " +
                           $"{_gpu.Pyramid.Orientations} orientations, {a.algorithm}, {a.analysisRateHz:0} Hz, " +
-                          $"filter delay {_gpu.FilterDelaySeconds * 1000:0} ms, GPU memory {_gpu.GpuBytes / (1024f * 1024f):0.0} MB");
+                          $"filter delay {_gpu.FilterDelaySeconds * 1000:0} ms, GPU memory {bytes / (1024f * 1024f):0.0} MB");
             }
             catch (Exception e)
             {
+                DisposeViews();
                 LastError = e.Message;
                 Debug.LogError($"[HapticLens] Could not create the pipeline: {e}");
             }
             ResetState();
         }
 
+        int WantedViewCount => ActiveLensMode == LensMode.MultiView ? HapticLensLens.MultiViewCount : 1;
+
+        void DisposeViews()
+        {
+            foreach (var v in _views) v?.gpu?.Dispose();
+            _views = new View[0];
+            _gpu = null;
+        }
+
         string ConfigKey() =>
-            $"{mode}|{handCamera.resolution}|{handCamera.motionFreqHz}|{analysis.resolution}|{analysis.pyramid}|{analysis.algorithm}|{analysis.analysisRateHz}|{analysis.motionFreqHz}|" +
+            $"{mode}|{WantedViewCount}|{handCamera.resolution}|{handCamera.motionFreqHz}|{analysis.resolution}|{analysis.pyramid}|{analysis.algorithm}|{analysis.analysisRateHz}|{analysis.motionFreqHz}|" +
             $"{analysis.phaseBoundPerc}|{analysis.includeFinestLevelQuirk}|{analysis.linearLowHz}|{analysis.linearHighHz}|" +
             $"{analysis.referencePhaseUnwrap}|{analysis.amplitudeMask}";
 
         void ResetState()
         {
             _epoch++;
-            _gpu?.ResetHistory();
+            foreach (var v in _views)
+            {
+                v.gpu?.ResetHistory();
+                v.extractor.Reset();
+                v.signal = -1f;
+            }
             _extractor.Reset();
             _synth.Reset();
             _accumulator = 0f;
@@ -158,7 +215,8 @@ namespace HapticLens
 
         public void CalibrateNoiseFloor(float seconds)
         {
-            _extractor.BeginCalibration(Time.realtimeSinceStartupAsDouble, seconds);
+            _calibrationPeak = 0f;
+            foreach (var v in _views) v.extractor.BeginCalibration(Time.realtimeSinceStartupAsDouble, seconds);
             Debug.Log($"[HapticLens] Calibrating noise floor for {seconds:0.0} s - keep the held object still.");
         }
 
@@ -194,10 +252,11 @@ namespace HapticLens
             if (_accumulator < period) return;
             _accumulator = Mathf.Min(_accumulator - period, period);
 
-            bool rendered = IsBaseline
-                ? lens.RenderTarget(_target, extraction.roiSource, out RectInt roi)
-                : lens.RenderTarget(_target, extraction.roiSource, out roi, handCamera.lensMode, handCamera.handRegionRadius);
-            if (lens.FramingJumped) _gpu.ResetHistory(); // WorldFixed camera just froze: restart the temporal filters
+            LensMode framing = ActiveLensMode;
+            float handRadius = IsBaseline ? lens.handRegionRadius : handCamera.handRegionRadius;
+            bool rendered = lens.RenderTarget(_target, extraction.roiSource, out RectInt roi, framing, handRadius);
+            if (lens.FramingJumped) // WorldFixed camera just froze: restart the temporal filters
+                foreach (var v in _views) v.gpu.ResetHistory();
             if (!rendered)
             {
                 Deliver(HapticFrame.Silent(_hand), period);
@@ -205,56 +264,116 @@ namespace HapticLens
             }
             LastRoi = roi;
 
-            _cmd.Clear();
-            _gpu.EnqueueCapture(_cmd, lens.Texture, HapticLensLens.SourceIsLinear);
-            _gpu.EnqueueAnalysis(_cmd, roi, _extractor.WindowMin, visualize, visualizationScale);
+            int n = Mathf.Min(_views.Length, lens.ViewCount);
+            var pending = new PendingTick
+            {
+                tick = ++_tick, epoch = _epoch, captureTime = Time.realtimeSinceStartupAsDouble,
+                hand = _hand, period = period, stats = new float[n][], seen = new bool[n],
+            };
 
-            int tick = ++_tick;
-            int epoch = _epoch;
-            double captureTime = Time.realtimeSinceStartupAsDouble;
-            HapticHand frameHand = _hand;
+            _cmd.Clear();
+            for (int i = 0; i < n; i++)
+            {
+                if (!lens.ViewVisible(i))
+                {
+                    _views[i].gpu.ResetHistory(); // its history has a gap: start over when it sees the region again
+                    continue;
+                }
+                pending.seen[i] = true;
+                pending.stats[i] = new float[MotionStats.FloatCount];
+                pending.remaining++;
+                _views[i].gpu.EnqueueCapture(_cmd, lens.ViewTexture(i), HapticLensLens.SourceIsLinear);
+                _views[i].gpu.EnqueueAnalysis(_cmd, lens.ViewRoi(i), _views[i].extractor.WindowMin, visualize, visualizationScale);
+            }
 
             if (SystemInfo.supportsAsyncGPUReadback)
             {
-                _cmd.RequestAsyncReadback(_gpu.StatsBuffer, req => OnReadback(req, tick, epoch, captureTime, frameHand, period));
+                for (int i = 0; i < n; i++)
+                {
+                    if (!pending.seen[i]) continue;
+                    int view = i;
+                    _cmd.RequestAsyncReadback(_views[i].gpu.StatsBuffer, req => OnReadback(req, pending, view));
+                }
                 Graphics.ExecuteCommandBuffer(_cmd);
             }
             else
             {
                 Graphics.ExecuteCommandBuffer(_cmd);
-                _gpu.StatsBuffer.GetData(_statsScratch);
-                Process(_statsScratch, tick, captureTime, frameHand, period);
+                for (int i = 0; i < n; i++)
+                    if (pending.seen[i]) _views[i].gpu.StatsBuffer.GetData(pending.stats[i]);
+                Process(pending);
             }
         }
 
-        void OnReadback(AsyncGPUReadbackRequest req, int tick, int epoch, double captureTime, HapticHand hand, float period)
+        void OnReadback(AsyncGPUReadbackRequest req, PendingTick p, int view)
         {
-            if (req.hasError || epoch != _epoch || _gpu == null) return;
-            var data = req.GetData<float>();
-            for (int i = 0; i < MotionStats.FloatCount; i++) _statsScratch[i] = data[i];
-            Process(_statsScratch, tick, captureTime, hand, period);
-        }
-
-        void Process(float[] raw, int tick, double captureTime, HapticHand hand, float period)
-        {
-            var stats = MotionStats.FromArray(raw, _gpu.PixelCount);
-            LastStats = stats;
-            double now = Time.realtimeSinceStartupAsDouble;
-
-            if (_extractor.Process(stats, extraction, captureTime, out float signal))
+            if (req.hasError) p.failed = true;
+            else
             {
-                extraction.minMotionRange = Mathf.Max(1e-3f, _extractor.LastCalibrationPeak);
-                Debug.Log($"[HapticLens] Noise floor calibrated: minMotionRange = {extraction.minMotionRange:0.###}");
+                var data = req.GetData<float>();
+                for (int i = 0; i < MotionStats.FloatCount; i++) p.stats[view][i] = data[i];
             }
+            if (--p.remaining > 0) return;
+            if (p.failed || p.epoch != _epoch || _gpu == null) return;
+            Process(p);
+        }
 
-            HapticFrame frame = _synth.Push(signal, captureTime, analysis.analysisRateHz, synthesis);
-            frame.tick = tick;
-            frame.captureTime = captureTime;
+        /// <summary>Extracts every view's signal, combines them (MultiView) and synthesises the frame.</summary>
+        void Process(PendingTick p)
+        {
+            double now = Time.realtimeSinceStartupAsDouble;
+            float signal = 0f, sum = 0f, sum2 = 0f;
+            int count = 0, first = -1;
+            MotionStats firstStats = default;
+
+            for (int i = 0; i < p.stats.Length && i < _views.Length; i++)
+            {
+                var v = _views[i];
+                if (!p.seen[i]) { v.signal = -1f; continue; }
+                var stats = MotionStats.FromArray(p.stats[i], v.gpu.PixelCount);
+                if (v.extractor.Process(stats, extraction, p.captureTime, out float s))
+                {
+                    _calibrationPeak = Mathf.Max(_calibrationPeak, v.extractor.LastCalibrationPeak);
+                    extraction.minMotionRange = Mathf.Max(1e-3f, _calibrationPeak);
+                    Debug.Log($"[HapticLens] Noise floor calibrated: minMotionRange = {extraction.minMotionRange:0.###}");
+                }
+                v.signal = s;
+                if (first < 0) { first = i; firstStats = stats; }
+                signal = Mathf.Max(signal, s);
+                sum += s;
+                sum2 += s * s;
+                count++;
+            }
+            if (count == 0) return;
+            if (count > 1 && lens != null)
+            {
+                switch (lens.multiViewCombine)
+                {
+                    case MultiViewCombine.Rms: signal = Mathf.Sqrt(sum2 / count); break;
+                    case MultiViewCombine.Mean: signal = sum / count; break;
+                }
+            }
+            LastStats = firstStats;
+
+            HapticFrame frame = _synth.Push(signal, p.captureTime, analysis.analysisRateHz, synthesis);
+            frame.tick = p.tick;
+            frame.captureTime = p.captureTime;
             frame.deliverTime = now;
-            frame.hand = hand;
-            LastLatencyMs = (float)((now - captureTime) * 1000.0);
-            Deliver(frame, period);
-            recorder?.LogFrame(frame, stats, LastRoi, _extractor, _target);
+            frame.hand = p.hand;
+            LastLatencyMs = (float)((now - p.captureTime) * 1000.0);
+            Deliver(frame, p.period);
+            recorder?.LogFrame(frame, firstStats, LastRoi, _views[first].extractor, _target, _views.Length > 1 ? ViewNote() : "");
+        }
+
+        string ViewNote()
+        {
+            var sb = new System.Text.StringBuilder("views");
+            for (int i = 0; i < _views.Length; i++)
+            {
+                sb.Append(' ').Append(HapticLensLens.ViewName(i)).Append('=');
+                sb.Append(_views[i].signal < 0f ? "-" : _views[i].signal.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture));
+            }
+            return sb.ToString();
         }
 
         void Deliver(in HapticFrame frame, float period)

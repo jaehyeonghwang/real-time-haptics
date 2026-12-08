@@ -140,6 +140,17 @@ WorldFixed에서 주의할 점:
 - 물체가 화면 밖으로 나가면 출력이 0이 됩니다.
 - 물체가 작게 찍혀 해상도가 낮아집니다. `worldPadding`(기본 3)으로 여유 범위를 조절합니다.
 
+| 모드 | 카메라 | 영상에 들어가는 움직임 |
+|---|---|---|
+| **MultiView** | 물체 중심을 둘러싼 직교 카메라 3대(X 옆, Y 위, Z 앞). 뷰마다 HapticLens 파이프라인이 따로 돌고, 정규화된 신호를 `multiViewCombine`(Max / Rms / Mean)으로 합침 | `multiViewAxes = ObjectLocal`(기본): 카메라가 물체에 붙어 휘두르기·회전은 상쇄되고 내부 움직임(구슬, 액체, 회전 척)만 남음. 어느 축 방향 움직임이든 최소 두 뷰의 화면 평면에 들어감. `World`: 이동만 상쇄, 회전은 남음 |
+
+MultiView에서 주의할 점:
+- 사용자의 시점이 아니라 물체 기준 시각 정보입니다(원래 HapticLens와 다른 조건).
+- GPU 연산과 메모리가 3배입니다(Baseline 128²·4 Hz에서 약 350 MB, 하이브리드 64²·8 Hz에서 약 45 MB). 지연은 뷰를 같은 명령 버퍼에서 처리하므로 거의 같습니다.
+- ObjectLocal에서는 물체 루트 전체가 흔들리는 움직임(예: 망치 진동을 루트 회전으로 만든 경우)도 상쇄됩니다. 그런 물체는 `World`를 쓰세요.
+- VR 패널은 3×2 격자(위: 뷰 영상, 아래: 모션 필드)로 바뀌고, 각 뷰의 신호 값이 표시됩니다. CSV의 `frame` 행 note에 `views X=… Y=… Z=…`가 기록됩니다.
+- 설정 위치: `HapticLensLens`의 `multiViewAxes`, `multiViewCombine`, `multiViewDistance`(물체 반경의 배수, 기본 3).
+
 ## 3. 예시 물체 (어포던스)
 
 `HapticLensTarget`이 물체의 어포던스(파지 유형, 사용 행동, 쥐는 지점, **기능 부위 = HapticLens ROI**)를 기술합니다.

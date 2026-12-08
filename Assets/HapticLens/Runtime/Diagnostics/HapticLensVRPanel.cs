@@ -31,8 +31,14 @@ namespace HapticLens
 
         Transform _root;
         Material _lensMat, _fieldMat, _plotMat, _bgMat;
-        Renderer _fieldQuad;
-        TextMesh _info;
+        Renderer _fieldQuad, _lensQuad, _bgQuad;
+        TextMesh _info, _capLens, _capField;
+        // MultiView: one lens image and one motion field per view.
+        const int Views = HapticLensLens.MultiViewCount;
+        readonly Renderer[] _viewLens = new Renderer[Views], _viewField = new Renderer[Views];
+        readonly Material[] _viewLensMat = new Material[Views], _viewFieldMat = new Material[Views];
+        readonly TextMesh[] _viewLabel = new TextMesh[Views];
+        bool _multiLayout;
         HapticSignalPlot _plot;
         bool _placed;
         Camera _head;
@@ -53,6 +59,11 @@ namespace HapticLens
             if (_root != null) Destroy(_root.gameObject);
             foreach (var m in new[] { _lensMat, _fieldMat, _plotMat, _bgMat })
                 if (m != null) Destroy(m);
+            for (int i = 0; i < Views; i++)
+            {
+                if (_viewLensMat[i] != null) Destroy(_viewLensMat[i]);
+                if (_viewFieldMat[i] != null) Destroy(_viewFieldMat[i]);
+            }
             _placed = false;
         }
 
@@ -134,17 +145,58 @@ namespace HapticLens
             _fieldMat = NewTextureMaterial();
             _plotMat = NewTextureMaterial();
 
-            Quad("Background", new Vector2(0f, -0.06f), new Vector2(1.04f, 1.1f), 0.002f, _bgMat);
-            Quad("Lens", new Vector2(-0.25f, 0.18f), new Vector2(0.48f, 0.48f), 0f, _lensMat);
+            _bgQuad = Quad("Background", new Vector2(0f, -0.06f), new Vector2(1.04f, 1.1f), 0.002f, _bgMat);
+            _lensQuad = Quad("Lens", new Vector2(-0.25f, 0.18f), new Vector2(0.48f, 0.48f), 0f, _lensMat);
             _fieldQuad = Quad("Motion Field", new Vector2(0.25f, 0.18f), new Vector2(0.48f, 0.48f), 0f, _fieldMat);
             Quad("Plot", new Vector2(0f, -0.195f), new Vector2(0.98f, 0.21f), 0f, _plotMat);
-            Text("Caption Lens", new Vector2(-0.25f, 0.475f), TextAnchor.UpperCenter, 0.0055f).text = "lens view (haptic input)";
-            Text("Caption Field", new Vector2(0.25f, 0.475f), TextAnchor.UpperCenter, 0.0055f).text = "motion field + ROI";
+            _capLens = Text("Caption Lens", new Vector2(-0.25f, 0.475f), TextAnchor.UpperCenter, 0.0055f);
+            _capField = Text("Caption Field", new Vector2(0.25f, 0.475f), TextAnchor.UpperCenter, 0.0055f);
             _info = Text("Info", new Vector2(-0.49f, -0.31f), TextAnchor.UpperLeft, 0.0062f);
 
+            // MultiView grid: lens images on top, their motion fields below.
+            for (int i = 0; i < Views; i++)
+            {
+                float x = (i - 1) * 0.33f;
+                _viewLensMat[i] = NewTextureMaterial();
+                _viewFieldMat[i] = NewTextureMaterial();
+                _viewLens[i] = Quad($"Lens {HapticLensLens.ViewName(i)}", new Vector2(x, 0.41f), new Vector2(0.31f, 0.31f), 0f, _viewLensMat[i]);
+                _viewField[i] = Quad($"Motion Field {HapticLensLens.ViewName(i)}", new Vector2(x, 0.08f), new Vector2(0.31f, 0.31f), 0f, _viewFieldMat[i]);
+                _viewLabel[i] = Text($"Label {HapticLensLens.ViewName(i)}", new Vector2(x - 0.15f, 0.56f), TextAnchor.UpperLeft, 0.005f);
+            }
+
+            ApplyLayout(false);
             if (_plotMat != null) _plotMat.mainTexture = _plot.Texture;
             _root.localScale = Vector3.one * width;
             _root.gameObject.SetActive(false);
+        }
+
+        /// <summary>Single view: lens image and motion field side by side. MultiView: a 3 x 2 grid, the panel grows upward.</summary>
+        void ApplyLayout(bool multi)
+        {
+            _multiLayout = multi;
+            _lensQuad.enabled = !multi;
+            if (multi) _fieldQuad.enabled = false;
+            for (int i = 0; i < Views; i++)
+            {
+                _viewLens[i].enabled = multi;
+                _viewField[i].enabled = multi;
+                _viewLabel[i].gameObject.SetActive(multi);
+            }
+            var bg = _bgQuad.transform;
+            bg.localPosition = new Vector3(0f, multi ? 0.035f : -0.06f, bg.localPosition.z);
+            bg.localScale = new Vector3(1.04f, multi ? 1.29f : 1.1f, 1f);
+            if (multi)
+            {
+                _capLens.transform.localPosition = new Vector3(0f, 0.665f, -0.003f);
+                _capLens.text = "3 views (haptic input): view + its motion field";
+                _capField.text = "";
+            }
+            else
+            {
+                _capLens.transform.localPosition = new Vector3(-0.25f, 0.475f, -0.003f);
+                _capLens.text = "lens view (haptic input)";
+                _capField.text = "motion field + ROI";
+            }
         }
 
         // ------------------------------------------------------------------ update
@@ -161,12 +213,32 @@ namespace HapticLens
             Place(target);
 
             var lens = controller.lens;
-            if (_lensMat != null && lens != null && _lensMat.mainTexture != lens.Texture) _lensMat.mainTexture = lens.Texture;
-            var gpu = controller.Pipeline;
-            var vis = gpu != null ? gpu.VisualizationTexture : null;
-            bool field = showMotionField && controller.visualize && vis != null;
-            if (_fieldQuad.enabled != field) _fieldQuad.enabled = field;
-            if (_fieldMat != null && _fieldMat.mainTexture != vis) _fieldMat.mainTexture = vis;
+            bool multi = controller.ViewCount > 1 && lens != null && lens.ViewCount > 1;
+            if (multi != _multiLayout) ApplyLayout(multi);
+            if (multi)
+            {
+                bool fields = showMotionField && controller.visualize;
+                for (int i = 0; i < Views; i++)
+                {
+                    var tex = lens.ViewTexture(i);
+                    if (_viewLensMat[i] != null && _viewLensMat[i].mainTexture != tex) _viewLensMat[i].mainTexture = tex;
+                    var vtex = controller.ViewPipeline(i)?.VisualizationTexture;
+                    if (_viewField[i].enabled != (fields && vtex != null)) _viewField[i].enabled = fields && vtex != null;
+                    if (_viewFieldMat[i] != null && _viewFieldMat[i].mainTexture != vtex) _viewFieldMat[i].mainTexture = vtex;
+                    float s = controller.ViewSignal(i);
+                    _viewLabel[i].text = s < 0f ? $"{HapticLensLens.ViewName(i)}  <color=#888888>not seen</color>"
+                                                : $"{HapticLensLens.ViewName(i)}  <color=#5ac8ff>{s:0.00}</color>";
+                }
+            }
+            else
+            {
+                if (_lensMat != null && lens != null && _lensMat.mainTexture != lens.Texture) _lensMat.mainTexture = lens.Texture;
+                var gpu = controller.Pipeline;
+                var vis = gpu != null ? gpu.VisualizationTexture : null;
+                bool field = showMotionField && controller.visualize && vis != null;
+                if (_fieldQuad.enabled != field) _fieldQuad.enabled = field;
+                if (_fieldMat != null && _fieldMat.mainTexture != vis) _fieldMat.mainTexture = vis;
+            }
 
             _plot.Redraw();
             _info.text = InfoText(target);
@@ -208,6 +280,8 @@ namespace HapticLens
             string head = target != null
                 ? $"<b>{target.displayName}</b>  <color=#aaaaaa>[{controller.ActiveHand}] trigger {target.Activation:0.00}  {controller.mode}</color>"
                 : "<color=#aaaaaa>nothing held</color>";
+            if (controller.ViewCount > 1 && controller.lens != null)
+                head += $"\n<color=#aaaaaa>MultiView {controller.lens.multiViewAxes} axes, {controller.lens.multiViewCombine} of {controller.ViewCount} views</color>";
             string outs = "";
             if (_hybrid != null && !controller.IsBaseline) outs += $"\n<color=#dddddd>{_hybrid.Status}</color>";
             foreach (var o in controller.outputs)

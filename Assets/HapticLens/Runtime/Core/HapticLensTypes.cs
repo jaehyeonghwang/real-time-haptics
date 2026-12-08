@@ -50,6 +50,31 @@ namespace HapticLens
         /// <summary>Camera fixed in the world (a scene anchor, or the eye pose frozen shortly after the grab): like
         /// HapticLens' fixed-camera video, the object's own translation and the hand's motion appear in the image.</summary>
         WorldFixed,
+        /// <summary>Three orthogonal cameras around the object (see HapticLensLens.multiViewAxes), each analysed by
+        /// its own HapticLens pipeline; the per-view signals are combined (HapticLensLens.multiViewCombine). Motion
+        /// along any axis lies in the image plane of at least two views. With object-local axes the object's rigid
+        /// motion cancels and only its internal motion remains.</summary>
+        MultiView,
+    }
+
+    /// <summary>Axes of the three MultiView cameras.</summary>
+    public enum MultiViewAxes
+    {
+        /// <summary>The object's own axes: the cameras move with it (rigid motion cancels, internal motion stays).</summary>
+        ObjectLocal,
+        /// <summary>World axes centred on the object: translation cancels, the object's rotation stays.</summary>
+        World,
+    }
+
+    /// <summary>How the normalised signals of the MultiView cameras become one signal.</summary>
+    public enum MultiViewCombine
+    {
+        /// <summary>The view that sees the most motion.</summary>
+        Max,
+        /// <summary>Root mean square over the views that see the region.</summary>
+        Rms,
+        /// <summary>Mean over the views that see the region.</summary>
+        Mean,
     }
 
     /// <summary>What part of the held object the region of interest covers.</summary>

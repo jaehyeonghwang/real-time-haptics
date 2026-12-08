@@ -55,7 +55,8 @@ namespace HapticLens
             _writer = null;
         }
 
-        public void LogFrame(in HapticFrame f, in MotionStats s, RectInt roi, MotionSignalExtractor x, HapticLensTarget target)
+        public void LogFrame(in HapticFrame f, in MotionStats s, RectInt roi, MotionSignalExtractor x, HapticLensTarget target,
+            string note = "")
         {
             if (_writer == null) return;
             _sb.Clear();
@@ -76,6 +77,7 @@ namespace HapticLens
             _sb.Append(F(x.WindowMin)).Append(',').Append(F(x.Range)).Append(',');
             _sb.Append(F(f.signal)).Append(',').Append(F(f.envelope)).Append(',').Append(F(f.derivative)).Append(',');
             _sb.Append(F(f.frequencyHz)).Append(',').Append(F(f.amplitude)).Append(',');
+            _sb.Append(Csv(note));
             _writer.WriteLine(_sb.ToString());
         }
 

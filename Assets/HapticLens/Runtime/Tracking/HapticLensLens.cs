@@ -45,11 +45,37 @@ namespace HapticLens
                  "then stays fixed in the world until the object is released.")]
         [Range(0f, 2f)] public float worldFreezeDelaySec = 0.35f;
 
+        [Header("MultiView framing (3 orthogonal cameras)")]
+        [Tooltip("ObjectLocal: the cameras ride on the object (its swing and turn cancel, moving parts stay). " +
+                 "World: world axes centred on the object (translation cancels, rotation stays).")]
+        public MultiViewAxes multiViewAxes = MultiViewAxes.ObjectLocal;
+        [Tooltip("How the three normalised view signals become one: Max = the view that sees the most motion.")]
+        public MultiViewCombine multiViewCombine = MultiViewCombine.Max;
+        [Tooltip("Camera distance from the object centre, in object radii (field of view fitted to the object).")]
+        [Range(1.3f, 10f)] public float multiViewDistance = 3f;
+
+        public const int MultiViewCount = 3;
+        static readonly string[] s_viewNames = { "X", "Y", "Z" };
+        public static string ViewName(int i) => i >= 0 && i < s_viewNames.Length ? s_viewNames[i] : i.ToString();
+
         /// <summary>True for the frame where the WorldFixed camera was frozen (the image jumps: temporal history should restart).</summary>
         public bool FramingJumped { get; private set; }
 
         Camera _cam;
         RenderTexture _rt;
+        RenderTexture[] _rts = new RenderTexture[0];
+        RectInt[] _viewRois = new RectInt[1];
+        bool[] _viewVisible = new bool[1];
+        Vector3[] _viewPos = new Vector3[1];
+        Quaternion[] _viewRot = new Quaternion[1];
+
+        /// <summary>Number of images rendered per analysis frame (3 in MultiView, otherwise 1).</summary>
+        public int ViewCount => Mathf.Max(1, _rts.Length);
+        public RenderTexture ViewTexture(int i) => i >= 0 && i < _rts.Length ? _rts[i] : _rt;
+        /// <summary>Region of interest of view i in its analysis pixels (valid when <see cref="ViewVisible"/>).</summary>
+        public RectInt ViewRoi(int i) => _viewRois[i];
+        /// <summary>Whether the region of interest of view i was in front of its camera at the last render.</summary>
+        public bool ViewVisible(int i) => _viewVisible[i];
         HapticLensTarget _frozenFor;
         float _freezeAt;
         bool _frozen;
@@ -69,8 +95,11 @@ namespace HapticLens
         public Camera LensCamera => _cam;
         public float CurrentFov { get; private set; }
 
-        public void Configure(int size)
+        /// <param name="size">Image size (power of two).</param>
+        /// <param name="views">Images per analysis frame: <see cref="MultiViewCount"/> for MultiView, otherwise 1.</param>
+        public void Configure(int size, int views = 1)
         {
+            views = Mathf.Max(1, views);
             if (_cam == null)
             {
                 var go = new GameObject("HapticLens Lens Camera");
@@ -86,18 +115,35 @@ namespace HapticLens
                 _cam.aspect = 1f;
             }
 
-            if (_rt == null || _rt.width != size)
+            if (_rts.Length != views || _rt == null || _rt.width != size)
             {
-                if (_rt != null) { _rt.Release(); DestroySafe(_rt); }
-                _rt = new RenderTexture(size, size, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Default)
+                ReleaseTextures();
+                _rts = new RenderTexture[views];
+                for (int i = 0; i < views; i++)
                 {
-                    name = "HapticLens Lens",
-                    antiAliasing = 1,
-                    filterMode = FilterMode.Point,
-                };
-                _rt.Create();
+                    _rts[i] = new RenderTexture(size, size, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Default)
+                    {
+                        name = views == 1 ? "HapticLens Lens" : $"HapticLens Lens {ViewName(i)}",
+                        antiAliasing = 1,
+                        filterMode = FilterMode.Point,
+                    };
+                    _rts[i].Create();
+                }
+                _rt = _rts[0];
+                _viewRois = new RectInt[views];
+                _viewVisible = new bool[views];
+                _viewPos = new Vector3[views];
+                _viewRot = new Quaternion[views];
             }
             _cam.targetTexture = _rt;
+        }
+
+        void ReleaseTextures()
+        {
+            foreach (var t in _rts)
+                if (t != null) { t.Release(); DestroySafe(t); }
+            _rts = new RenderTexture[0];
+            _rt = null;
         }
 
         /// <summary>True when the project renders in linear colour space (the luma capture then gamma-encodes).</summary>
@@ -127,6 +173,11 @@ namespace HapticLens
             Vector3 toObj = objCenter - eye;
             float dist = toObj.magnitude;
             if (dist < 1e-4f) return false;
+
+            for (int i = 0; i < _viewVisible.Length; i++) _viewVisible[i] = false;
+            if (framing == LensMode.MultiView && _rts.Length >= MultiViewCount)
+                return RenderMultiView(target, roiSource, out roi, view, objCenter, objRadius);
+            if (framing == LensMode.MultiView) framing = LensMode.ObjectCentered; // not configured for 3 views
 
             if (framing == LensMode.HandCentered)
             {
@@ -206,9 +257,61 @@ namespace HapticLens
             _cam.fieldOfView = CurrentFov;
             _cam.aspect = 1f;
             _cam.backgroundColor = background;
-            _cam.cullingMask = isolateTarget ? (1 << isolationLayer) : ((view != null ? view.cullingMask : ~0) & ~neverRender.value);
+            _cam.cullingMask = CullingMask(view);
 
-            // Region of interest.
+            if (!ComputeRoi(target, roiSource, objCenter, objRadius, out roi)) return false;
+            _viewRois[0] = roi;
+            _viewVisible[0] = true;
+            _viewPos[0] = _cam.transform.position;
+            _viewRot[0] = _cam.transform.rotation;
+
+            RenderViews(target, 1);
+            return true;
+        }
+
+        int CullingMask(Camera view) =>
+            isolateTarget ? (1 << isolationLayer) : ((view != null ? view.cullingMask : ~0) & ~neverRender.value);
+
+        /// <summary>
+        /// MultiView: three cameras on orthogonal axes around the object centre (X from the side, Y from above, Z from
+        /// the front of the basis), all with the same distance and field of view. Returns false when no view sees the
+        /// region of interest; <paramref name="roi"/> is the first visible view's region.
+        /// </summary>
+        bool RenderMultiView(HapticLensTarget target, RoiSource roiSource, out RectInt roi, Camera view, Vector3 objCenter, float objRadius)
+        {
+            roi = default;
+            Quaternion basis = multiViewAxes == MultiViewAxes.ObjectLocal ? target.transform.rotation : Quaternion.identity;
+            Vector3 ax = basis * Vector3.right, ay = basis * Vector3.up, az = basis * Vector3.forward;
+            // Look direction and image-up of each view.
+            Vector3[] look = { ax, -ay, az };
+            Vector3[] up = { ay, az, ay };
+
+            float camDist = objRadius * Mathf.Max(1.3f, multiViewDistance);
+            CurrentFov = Mathf.Clamp(2f * Mathf.Atan(objRadius * target.lensPadding / camDist) * Mathf.Rad2Deg, 1f, 150f);
+            _cam.fieldOfView = CurrentFov;
+            _cam.aspect = 1f;
+            _cam.backgroundColor = background;
+            _cam.cullingMask = CullingMask(view);
+            _cam.nearClipPlane = Mathf.Max(0.005f, camDist - objRadius * 1.5f);
+            _cam.farClipPlane = isolateTarget ? camDist + objRadius * 2f : Mathf.Max(50f, camDist * 4f);
+
+            bool any = false;
+            for (int i = 0; i < MultiViewCount; i++)
+            {
+                _viewPos[i] = objCenter - look[i] * camDist;
+                _viewRot[i] = Quaternion.LookRotation(look[i], up[i]);
+                _cam.transform.SetPositionAndRotation(_viewPos[i], _viewRot[i]);
+                _viewVisible[i] = ComputeRoi(target, roiSource, objCenter, objRadius, out _viewRois[i]);
+                if (_viewVisible[i] && !any) { roi = _viewRois[i]; any = true; }
+            }
+            if (any) RenderViews(target, MultiViewCount);
+            return any;
+        }
+
+        /// <summary>Region of interest (HapticLens extract_point / extract_radius) for the current camera pose.</summary>
+        bool ComputeRoi(HapticLensTarget target, RoiSource roiSource, Vector3 objCenter, float objRadius, out RectInt roi)
+        {
+            roi = default;
             Vector3 focus;
             float focusRadius;
             if (roiSource == RoiSource.AffordanceRegion && target.focusRegion != null)
@@ -236,34 +339,45 @@ namespace HapticLens
             cx = Mathf.Clamp(cx, r, n - r);
             cy = Mathf.Clamp(cy, r, n - r);
             roi = new RectInt(cx - r, cy - r, 2 * r, 2 * r);
-
-            Render(target);
             return true;
         }
 
-        void Render(HapticLensTarget target)
+        /// <summary>Renders views 0..count-1 that are visible, each from its stored pose into its own texture.</summary>
+        void RenderViews(HapticLensTarget target, int count)
         {
             if (isolateTarget) MoveToIsolationLayer(target);
             try
             {
-                bool submitted = false;
-#if UNITY_2023_2_OR_NEWER
-                if (GraphicsSettings.currentRenderPipeline != null)
+                for (int i = 0; i < count && i < _rts.Length; i++)
                 {
-                    var request = new RenderPipeline.StandardRequest { destination = _rt };
-                    if (RenderPipeline.SupportsRenderRequest(_cam, request))
-                    {
-                        RenderPipeline.SubmitRenderRequest(_cam, request);
-                        submitted = true;
-                    }
+                    if (!_viewVisible[i]) continue;
+                    _cam.transform.SetPositionAndRotation(_viewPos[i], _viewRot[i]);
+                    _cam.targetTexture = _rts[i];
+                    RenderCamera(_rts[i]);
                 }
-#endif
-                if (!submitted) _cam.Render();
             }
             finally
             {
                 if (isolateTarget) RestoreLayers();
+                _cam.targetTexture = _rt;
             }
+        }
+
+        void RenderCamera(RenderTexture destination)
+        {
+            bool submitted = false;
+#if UNITY_2023_2_OR_NEWER
+            if (GraphicsSettings.currentRenderPipeline != null)
+            {
+                var request = new RenderPipeline.StandardRequest { destination = destination };
+                if (RenderPipeline.SupportsRenderRequest(_cam, request))
+                {
+                    RenderPipeline.SubmitRenderRequest(_cam, request);
+                    submitted = true;
+                }
+            }
+#endif
+            if (!submitted) _cam.Render();
         }
 
         void MoveToIsolationLayer(HapticLensTarget target)
@@ -291,7 +405,7 @@ namespace HapticLens
 
         void OnDestroy()
         {
-            if (_rt != null) { _rt.Release(); DestroySafe(_rt); }
+            ReleaseTextures();
             if (_cam != null) DestroySafe(_cam.gameObject);
         }
 
