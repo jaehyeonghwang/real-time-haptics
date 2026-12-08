@@ -1,0 +1,79 @@
+// HapticLens real-time port: batched 2D FFT (radix-2 Stockham, shared memory).
+// Data layout: RWStructuredBuffer<float2> with index = batch * N*N + y * N + x.
+// Forward transform uses exp(-2*pi*i*k*n/N) and no scaling, like numpy.fft.fft2.
+// Inverse uses exp(+2*pi*i*k*n/N); pass _Scale = 1/N per axis for numpy.fft.ifft2 normalisation.
+
+#pragma kernel FFTRows
+#pragma kernel FFTCols
+
+#define MAX_N 256
+#define THREADS 128
+#define PI 3.14159265358979323846
+
+RWStructuredBuffer<float2> _Data;
+uint _N;
+uint _BatchStride;
+float _Direction; // -1 forward, +1 inverse
+float _Scale;
+
+groupshared float2 sBuf[2 * MAX_N];
+
+float2 CMul(float2 a, float2 b)
+{
+    return float2(a.x * b.x - a.y * b.y, a.x * b.y + a.y * b.x);
+}
+
+// Runs log2(N) Stockham stages in shared memory. Returns the offset of the result.
+uint FFTShared(uint tid)
+{
+    uint src = 0;
+    uint halfN = _N >> 1;
+    for (uint Ns = 1; Ns < _N; Ns <<= 1)
+    {
+        uint dst = MAX_N - src;
+        for (uint j = tid; j < halfN; j += THREADS)
+        {
+            float2 v0 = sBuf[src + j];
+            float2 v1 = sBuf[src + j + halfN];
+            uint k = j & (Ns - 1);
+            float ang = _Direction * 2.0 * PI * (float)k / (float)(Ns * 2);
+            float s, c;
+            sincos(ang, s, c);
+            v1 = CMul(v1, float2(c, s));
+            uint idxD = (j / Ns) * Ns * 2 + k;
+            sBuf[dst + idxD] = v0 + v1;
+            sBuf[dst + idxD + Ns] = v0 - v1;
+        }
+        GroupMemoryBarrierWithGroupSync();
+        src = dst;
+    }
+    return src;
+}
+
+[numthreads(THREADS, 1, 1)]
+void FFTRows(uint3 gid : SV_GroupID, uint3 gtid : SV_GroupThreadID)
+{
+    uint baseIdx = gid.y * _BatchStride + gid.x * _N;
+    for (uint i = gtid.x; i < _N; i += THREADS)
+        sBuf[i] = _Data[baseIdx + i];
+    GroupMemoryBarrierWithGroupSync();
+
+    uint src = FFTShared(gtid.x);
+
+    for (uint i2 = gtid.x; i2 < _N; i2 += THREADS)
+        _Data[baseIdx + i2] = sBuf[src + i2] * _Scale;
+}
+
+[numthreads(THREADS, 1, 1)]
+void FFTCols(uint3 gid : SV_GroupID, uint3 gtid : SV_GroupThreadID)
+{
+    uint baseIdx = gid.y * _BatchStride + gid.x;
+    for (uint i = gtid.x; i < _N; i += THREADS)
+        sBuf[i] = _Data[baseIdx + i * _N];
+    GroupMemoryBarrierWithGroupSync();
+
+    uint src = FFTShared(gtid.x);
+
+    for (uint i2 = gtid.x; i2 < _N; i2 += THREADS)
+        _Data[baseIdx + i2 * _N] = sBuf[src + i2] * _Scale;
+}

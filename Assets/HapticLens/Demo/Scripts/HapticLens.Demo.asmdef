@@ -1,0 +1,16 @@
+{
+    "name": "HapticLens.Demo",
+    "rootNamespace": "HapticLens.Demo",
+    "references": [
+        "HapticLens.Runtime"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

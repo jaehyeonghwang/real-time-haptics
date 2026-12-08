@@ -1,0 +1,381 @@
+// HapticLens real-time port: phase-based motion analysis.
+// Streaming re-implementation of HapticLens (John & Seifi, CHI 2026; MIT licence)
+//   src/steerable_pyramid.py, src/acceleration_based.py, src/phase_based_processing.py, src/gui.py
+// Every kernel processes one analysis frame. Bands are ordered level-major (fine -> coarse),
+// band index b = level * _Orientations + orientation, same as SteerablePyramid.get_filters().
+
+#pragma kernel CaptureLuma
+#pragma kernel ApplyFilters
+#pragma kernel TemporalAccel
+#pragma kernel TemporalLinear
+#pragma kernel CombineMotion
+#pragma kernel ReduceStats
+#pragma kernel Visualize
+
+#define PI 3.14159265358979323846
+#define TWO_PI 6.28318530717958647692
+#define RECENTER_LIMIT (64.0 * PI)
+#define REDUCE_THREADS 128
+
+uint _N;
+uint _NN;
+uint _NumBands;
+uint _NumLevels;
+uint _Orientations;
+
+// ---- capture ----------------------------------------------------------------------------
+Texture2D<float4> _Source;
+float _GammaEncode;          // 1 when the source holds linear colour (Linear colour space project)
+RWStructuredBuffer<float2> _Frame;   // luma frame, then its spectrum after the forward FFT
+
+// ---- pyramid ----------------------------------------------------------------------------
+StructuredBuffer<float> _Filters;    // [band][NN], natural (unshifted) FFT layout
+RWStructuredBuffer<float2> _Bands;   // [band][NN] complex sub-band responses
+
+// ---- temporal filtering -------------------------------------------------------------------
+RWStructuredBuffer<float> _PhaseHist; // [band][K][NN] unwrapped phase ring buffer (acceleration mode)
+StructuredBuffer<float> _Kernel;      // DoG kernel, oldest sample first
+uint _K;
+uint _Head;                           // slot that receives the current frame
+uint _Reset;
+uint _RefUnwrap;                      // 1 = HapticLens rule (single +-2pi correction when |d| > 1.5 pi)
+RWStructuredBuffer<float4> _LinState; // [band][NN] (unwrapped phase, lp_hi, lp_lo, -) linear mode
+float _AlphaHi;
+float _AlphaLo;
+RWStructuredBuffer<float> _Conv;      // [band][NN] temporally filtered phase
+RWStructuredBuffer<float> _Amp;       // [band][NN] current sub-band amplitude
+
+// ---- motion field --------------------------------------------------------------------------
+StructuredBuffer<float2> _MotionDirs; // [orientation]
+float _Lambda;                        // pyramid scale factor 2^(1/filters_per_octave)
+float _PhaseBoundPerc;                // phase_bound_perc (0.1 in HapticLens)
+uint _UseShiftCorrection;             // 1 for acceleration mode
+uint _IncludeFinestQuirk;             // replicate the reference implementation's level-0 term
+float _AmpThreshold;                  // amplitude confidence mask (0 = off, reference behaviour)
+RWStructuredBuffer<float2> _Field;    // [NN] summed 2D motion field
+
+// ---- extraction -----------------------------------------------------------------------------
+RWStructuredBuffer<float> _Stats;
+float4 _Roi;                          // x0, y0, x1, y1 (pixels, exclusive max)
+float _NormMin;                       // running global minimum (for the angle-based extraction)
+
+// ---- visualisation ------------------------------------------------------------------------
+RWTexture2D<float4> _VisTex;
+float _VisScale;
+
+float WrapPi(float a)
+{
+    return a - TWO_PI * floor((a + PI) / TWO_PI); // [-pi, pi)
+}
+
+// ---------------------------------------------------------------------------------------------
+[numthreads(8, 8, 1)]
+void CaptureLuma(uint3 id : SV_DispatchThreadID)
+{
+    if (id.x >= _N || id.y >= _N) return;
+    float3 c = _Source.Load(int3(id.xy, 0)).rgb;
+    if (_GammaEncode > 0.5) c = pow(saturate(c), 1.0 / 2.2);
+    // HapticLens colourspace "luma1": Y channel of YIQ (phase_utils.rgb2yiq, FCC NTSC weights).
+    float y = dot(saturate(c), float3(0.30, 0.59, 0.11));
+    _Frame[id.y * _N + id.x] = float2(y, 0.0);
+}
+
+// ---------------------------------------------------------------------------------------------
+[numthreads(64, 1, 1)]
+void ApplyFilters(uint3 id : SV_DispatchThreadID)
+{
+    uint i = id.x;
+    uint b = id.y;
+    if (i >= _NN || b >= _NumBands) return;
+    uint o = b * _NN + i;
+    _Bands[o] = _Frame[i] * _Filters[o];
+}
+
+// ---------------------------------------------------------------------------------------------
+// Acceleration mode: unwrapped phase history convolved with a difference-of-Gaussians kernel
+// (Video Acceleration Magnification, as used by HapticLens AccelBased.diff_of_gauss).
+[numthreads(64, 1, 1)]
+void TemporalAccel(uint3 id : SV_DispatchThreadID)
+{
+    uint i = id.x;
+    uint b = id.y;
+    if (i >= _NN || b >= _NumBands) return;
+
+    float2 z = _Bands[b * _NN + i];
+    float ph = atan2(z.y, z.x);
+    _Amp[b * _NN + i] = length(z);
+    uint baseH = b * _K * _NN + i;
+
+    if (_Reset != 0)
+    {
+        for (uint t = 0; t < _K; t++) _PhaseHist[baseH + t * _NN] = ph;
+    }
+    else
+    {
+        uint prevSlot = (_Head + _K - 1) % _K;
+        float prev = _PhaseHist[baseH + prevSlot * _NN];
+        float un;
+        if (_RefUnwrap != 0)
+        {
+            // AccelBased: buffer[-1] = angle(curr) +- 2 pi if it jumped by more than 1.5 pi from buffer[-2].
+            // Bounded, but produces a 2 pi step every full turn under continuous phase drift (e.g. spinning parts).
+            float d = ph - prev;
+            un = ph + (d > 1.5 * PI ? -TWO_PI : (d < -1.5 * PI ? TWO_PI : 0.0));
+        }
+        else
+        {
+            // Continuous unwrap (default for real-time use).
+            un = prev + WrapPi(ph - prev);
+        }
+        if (abs(un) > RECENTER_LIMIT)
+        {
+            // The DoG kernel sums to zero, so a constant offset does not change the output.
+            float shift = TWO_PI * round(un / TWO_PI);
+            for (uint t2 = 0; t2 < _K; t2++) _PhaseHist[baseH + t2 * _NN] -= shift;
+            un -= shift;
+        }
+        _PhaseHist[baseH + _Head * _NN] = un;
+    }
+
+    float acc = 0.0;
+    for (uint t3 = 0; t3 < _K; t3++)
+    {
+        uint slot = (_Head + 1 + t3) % _K; // oldest first
+        acc += _PhaseHist[baseH + slot * _NN] * _Kernel[t3];
+    }
+    _Conv[b * _NN + i] = acc;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Linear mode: causal band-pass (difference of two one-pole low-passes) of the unwrapped phase.
+// Streaming replacement for the offline FFT band-pass of HapticLens PhaseBased (freq_lo..freq_hi).
+[numthreads(64, 1, 1)]
+void TemporalLinear(uint3 id : SV_DispatchThreadID)
+{
+    uint i = id.x;
+    uint b = id.y;
+    if (i >= _NN || b >= _NumBands) return;
+
+    uint s = b * _NN + i;
+    float2 z = _Bands[s];
+    float ph = atan2(z.y, z.x);
+    _Amp[s] = length(z);
+    float4 st = _LinState[s];
+
+    if (_Reset != 0)
+    {
+        st = float4(ph, ph, ph, 0.0);
+    }
+    else
+    {
+        float un = st.x + WrapPi(ph - st.x);
+        if (abs(un) > RECENTER_LIMIT)
+        {
+            float shift = TWO_PI * round(un / TWO_PI);
+            un -= shift;
+            st.y -= shift;
+            st.z -= shift;
+        }
+        st.x = un;
+        st.y += _AlphaHi * (un - st.y);
+        st.z += _AlphaLo * (un - st.z);
+    }
+    _LinState[s] = st;
+    _Conv[s] = st.y - st.z;
+}
+
+// ---------------------------------------------------------------------------------------------
+// AccelBased.shift_correction (Phase-Based Frame Interpolation, Eq. 10 + 11)
+float ShiftCorrect(float finer, float coarser, bool hasCoarser, uint currentLevel)
+{
+    float f = finer;
+    if (hasCoarser)
+    {
+        float d = f - _Lambda * coarser;
+        float phi = atan2(sin(d), cos(d));
+        if (abs(phi) > PI * 0.5) f = _Lambda * coarser;
+    }
+    if (_PhaseBoundPerc > 0.0)
+    {
+        float limit = _PhaseBoundPerc * PI * pow(_Lambda, (float)_NumLevels - (float)currentLevel);
+        if (abs(f) > limit) f = hasCoarser ? _Lambda * coarser : 0.0;
+    }
+    return f;
+}
+
+// AccelBased.phase_unwrap(shifted, original, cutoff)
+float PhaseUnwrapRef(float shifted, float original, float cutoff)
+{
+    float dp = original - shifted;
+    float dps = WrapPi(dp);
+    if (dps == -PI && dp > 0.0) dps = PI;
+    float corr = dps - dp;
+    if (abs(dp) < cutoff) corr = 0.0;
+    return original + corr;
+}
+
+// Phase is meaningless where a sub-band has (almost) no energy, e.g. flat or black regions of a rendered image.
+// Soft mask: 0 below the threshold, 1 above twice the threshold.
+float Confidence(uint band, uint i)
+{
+    if (_AmpThreshold <= 0.0) return 1.0;
+    return saturate((_Amp[band * _NN + i] - _AmpThreshold) / _AmpThreshold);
+}
+
+[numthreads(64, 1, 1)]
+void CombineMotion(uint3 id : SV_DispatchThreadID)
+{
+    uint i = id.x;
+    if (i >= _NN) return;
+
+    float2 field = float2(0.0, 0.0);
+    for (uint o = 0; o < _Orientations; o++)
+    {
+        float2 dir = _MotionDirs[o];
+        if (_UseShiftCorrection != 0)
+        {
+            // In the reference loop, the first level is corrected against an all-zero "previous level"
+            // buffer and that result is accumulated as well.
+            if (_IncludeFinestQuirk != 0)
+            {
+                float c0 = _Conv[o * _NN + i];
+                float s0 = ShiftCorrect(0.0, c0, true, 1);
+                field += dir * PhaseUnwrapRef(s0, 0.0, 2.0) * Confidence(o, i);
+            }
+            // Level L (fine) is corrected with level L+1 (coarse). The coarsest level only feeds the
+            // magnified video in the reference implementation and is not part of the motion sum.
+            for (uint L = 0; L + 1 < _NumLevels; L++)
+            {
+                float fin = _Conv[(L * _Orientations + o) * _NN + i];
+                float coa = _Conv[((L + 1) * _Orientations + o) * _NN + i];
+                float s = ShiftCorrect(fin, coa, true, L + 2);
+                uint bf = L * _Orientations + o;
+                field += dir * PhaseUnwrapRef(s, fin, 2.0) * min(Confidence(bf, i), Confidence(bf + _Orientations, i));
+            }
+        }
+        else
+        {
+            for (uint L2 = 0; L2 < _NumLevels; L2++)
+                field += dir * _Conv[(L2 * _Orientations + o) * _NN + i] * Confidence(L2 * _Orientations + o, i);
+        }
+    }
+    _Field[i] = field;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Statistics for gui.py style extraction. Layout (floats):
+//  0 sum|f|   1 max|f|   2 min|f|   3 roi count
+//  4 roi sum|f|   5 roi sum|f|^2   6 roi sum c   7 roi sum c^2   (c = max(|f| - frame mean, 0))
+//  8 roi sum nx   9 roi sum ny   10 sum nx   11 sum ny   (n = f * max(|f| - normMin, 0) / |f|)
+groupshared float4 sA[REDUCE_THREADS];
+groupshared float4 sB[REDUCE_THREADS];
+groupshared float4 sC[REDUCE_THREADS];
+groupshared float sMean;
+
+bool InRoi(uint i)
+{
+    float x = (float)(i % _N);
+    float y = (float)(i / _N);
+    return x >= _Roi.x && x < _Roi.z && y >= _Roi.y && y < _Roi.w;
+}
+
+[numthreads(REDUCE_THREADS, 1, 1)]
+void ReduceStats(uint3 gtid : SV_GroupThreadID)
+{
+    uint t = gtid.x;
+
+    // pass 1: frame statistics
+    float sum = 0.0, mx = 0.0, mn = 3.0e38;
+    for (uint i = t; i < _NN; i += REDUCE_THREADS)
+    {
+        float m = length(_Field[i]);
+        sum += m;
+        mx = max(mx, m);
+        mn = min(mn, m);
+    }
+    sA[t] = float4(sum, mx, mn, 0.0);
+    GroupMemoryBarrierWithGroupSync();
+    for (uint s = REDUCE_THREADS / 2; s > 0; s >>= 1)
+    {
+        if (t < s)
+        {
+            float4 a = sA[t];
+            float4 b = sA[t + s];
+            sA[t] = float4(a.x + b.x, max(a.y, b.y), min(a.z, b.z), 0.0);
+        }
+        GroupMemoryBarrierWithGroupSync();
+    }
+    if (t == 0) sMean = sA[0].x / (float)_NN;
+    GroupMemoryBarrierWithGroupSync();
+    float4 frameStats = sA[0];
+    float mean = sMean;
+    GroupMemoryBarrierWithGroupSync();
+
+    // pass 2: region and normalised-vector statistics
+    float4 a2 = float4(0.0, 0.0, 0.0, 0.0);
+    float4 b2 = float4(0.0, 0.0, 0.0, 0.0);
+    float4 c2 = float4(0.0, 0.0, 0.0, 0.0);
+    for (uint j = t; j < _NN; j += REDUCE_THREADS)
+    {
+        float2 f = _Field[j];
+        float m = length(f);
+        float2 n = f * (max(m - _NormMin, 0.0) / max(m, 1e-12));
+        b2.w += n.x;
+        c2.x += n.y;
+        if (InRoi(j))
+        {
+            float c = max(m - mean, 0.0);
+            a2 += float4(1.0, m, m * m, c);
+            b2.x += c * c;
+            b2.y += n.x;
+            b2.z += n.y;
+        }
+    }
+    sA[t] = a2;
+    sB[t] = b2;
+    sC[t] = c2;
+    GroupMemoryBarrierWithGroupSync();
+    for (uint s2 = REDUCE_THREADS / 2; s2 > 0; s2 >>= 1)
+    {
+        if (t < s2)
+        {
+            sA[t] += sA[t + s2];
+            sB[t] += sB[t + s2];
+            sC[t] += sC[t + s2];
+        }
+        GroupMemoryBarrierWithGroupSync();
+    }
+    if (t == 0)
+    {
+        _Stats[0] = frameStats.x;
+        _Stats[1] = frameStats.y;
+        _Stats[2] = frameStats.z;
+        _Stats[3] = sA[0].x;
+        _Stats[4] = sA[0].y;
+        _Stats[5] = sA[0].z;
+        _Stats[6] = sA[0].w;
+        _Stats[7] = sB[0].x;
+        _Stats[8] = sB[0].y;
+        _Stats[9] = sB[0].z;
+        _Stats[10] = sB[0].w;
+        _Stats[11] = sC[0].x;
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Hue = motion direction, value = magnitude (same idea as the HapticLens GUI motion view).
+[numthreads(8, 8, 1)]
+void Visualize(uint3 id : SV_DispatchThreadID)
+{
+    if (id.x >= _N || id.y >= _N) return;
+    float2 f = _Field[id.y * _N + id.x];
+    float m = saturate(length(f) * _VisScale);
+    float h = (atan2(f.y, f.x) + PI) / TWO_PI;
+    float3 rgb = saturate(abs(frac(h + float3(1.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0) - 1.0) * m;
+
+    float2 p = float2(id.xy);
+    bool inside = p.x >= _Roi.x && p.x < _Roi.z && p.y >= _Roi.y && p.y < _Roi.w;
+    bool edge = p.x == _Roi.x || p.x == _Roi.z - 1.0 || p.y == _Roi.y || p.y == _Roi.w - 1.0;
+    if (inside && edge) rgb = float3(1.0, 0.9, 0.1);
+    _VisTex[id.xy] = float4(rgb, 1.0);
+}
