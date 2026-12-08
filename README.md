@@ -125,6 +125,21 @@ HandCamera (64×64 손 주변) ─▶ FeaturePass (몇 프레임 지연) ──�
 - **기록**: 엔진 이벤트는 `engine_contact` 같은 이벤트 행으로, 실제로 보낸 진동은 `output` 행으로 남습니다(signal = 화면 꼬리, envelope = 엔진 시작 진동, derivative = 게이트, note = 우세한 쪽).
 - **VR 패널**: 그래프의 흰 선이 실제로 보낸 진폭이고, 아래 줄에 게이트 상태가 표시됩니다.
 
+### 렌즈 카메라 프레이밍 (`LensMode`)
+Baseline은 `HapticLensLens.mode`, GatedHybrid는 `HapticLensController.handCamera.lensMode`로 고릅니다.
+
+| 모드 | 카메라 | 영상에 들어가는 움직임 |
+|---|---|---|
+| ObjectCentered | 눈 위치에서 물체를 겨누고 물체 크기에 맞춰 확대 | 물체 자체의 움직임(회전 부품 등). 물체·손의 이동은 상쇄됨 |
+| HandCentered | 눈 위치에서 쥔 지점을 겨누고 반경 고정 | 손 주변의 움직임. 손 이동은 상쇄됨 |
+| HeadView | 머리 자세 그대로, 화각 고정 | 머리 움직임 + 물체/손 이동 + 물체 움직임 |
+| **WorldFixed** | 월드에 고정. `worldAnchor`를 지정하면 그 위치, 비우면 잡은 뒤 0.35 s 동안 물체를 따라가다가 그 자세로 고정 | 원본 HapticLens(고정 카메라 영상)와 같음. 손을 흔들거나 물체를 휘두르는 움직임도 진동이 됨 |
+
+WorldFixed에서 주의할 점:
+- 큰 이동(프레임당 여러 픽셀)은 위상 기반 분석의 가정(작은 움직임)을 벗어나서 잡음이 생깁니다.
+- 물체가 화면 밖으로 나가면 출력이 0이 됩니다.
+- 물체가 작게 찍혀 해상도가 낮아집니다. `worldPadding`(기본 3)으로 여유 범위를 조절합니다.
+
 ## 3. 예시 물체 (어포던스)
 
 `HapticLensTarget`이 물체의 어포던스(파지 유형, 사용 행동, 쥐는 지점, **기능 부위 = HapticLens ROI**)를 기술합니다.

@@ -47,6 +47,9 @@ namespace HapticLens
         /// <summary>Camera at the eye, aimed at the holding hand (the object's grip point), field of view fitted to a
         /// fixed radius around it: the image shows the hand's surroundings, whatever the object's size.</summary>
         HandCentered,
+        /// <summary>Camera fixed in the world (a scene anchor, or the eye pose frozen shortly after the grab): like
+        /// HapticLens' fixed-camera video, the object's own translation and the hand's motion appear in the image.</summary>
+        WorldFixed,
     }
 
     /// <summary>What part of the held object the region of interest covers.</summary>

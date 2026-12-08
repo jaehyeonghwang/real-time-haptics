@@ -182,6 +182,7 @@ namespace HapticLens
                 bool hadTarget = _target != null;
                 _target = current;
                 _hand = hand;
+                lens.ResetFraming();
                 ResetState();
                 recorder?.LogEvent(current != null ? "target" : "release", current != null ? current.displayName : "", hand);
                 if (current == null && hadTarget) SilenceAll();
@@ -196,6 +197,7 @@ namespace HapticLens
             bool rendered = IsBaseline
                 ? lens.RenderTarget(_target, extraction.roiSource, out RectInt roi)
                 : lens.RenderTarget(_target, extraction.roiSource, out roi, handCamera.lensMode, handCamera.handRegionRadius);
+            if (lens.FramingJumped) _gpu.ResetHistory(); // WorldFixed camera just froze: restart the temporal filters
             if (!rendered)
             {
                 Deliver(HapticFrame.Silent(_hand), period);

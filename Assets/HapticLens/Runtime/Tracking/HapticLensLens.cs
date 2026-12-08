@@ -33,8 +33,36 @@ namespace HapticLens
         [Tooltip("HandCentered framing: radius around the hand covered by the image, metres.")]
         [Range(0.03f, 0.5f)] public float handRegionRadius = 0.2f;
 
+        [Header("WorldFixed framing")]
+        [Tooltip("Camera pose for WorldFixed. Empty = the eye pose, aimed at the object, frozen shortly after each grab.")]
+        public Transform worldAnchor;
+        [Tooltip("WorldFixed vertical field of view, degrees. 0 = fitted at the freeze to the object's radius x worldPadding " +
+                 "(60 degrees with an anchor).")]
+        [Range(0f, 120f)] public float worldFov = 0f;
+        [Tooltip("Auto field of view: the image covers the object's radius times this, leaving room for it to move.")]
+        [Range(1f, 10f)] public float worldPadding = 3f;
+        [Tooltip("Without an anchor: the camera follows the object for this long after the grab (pull into the hand), " +
+                 "then stays fixed in the world until the object is released.")]
+        [Range(0f, 2f)] public float worldFreezeDelaySec = 0.35f;
+
+        /// <summary>True for the frame where the WorldFixed camera was frozen (the image jumps: temporal history should restart).</summary>
+        public bool FramingJumped { get; private set; }
+
         Camera _cam;
         RenderTexture _rt;
+        HapticLensTarget _frozenFor;
+        float _freezeAt;
+        bool _frozen;
+        Vector3 _frozenPos;
+        Quaternion _frozenRot;
+        float _frozenFov;
+
+        /// <summary>Forget the frozen WorldFixed pose (called when the analysed object changes).</summary>
+        public void ResetFraming()
+        {
+            _frozenFor = null;
+            _frozen = false;
+        }
         readonly List<(GameObject go, int layer)> _layerCache = new List<(GameObject, int)>();
 
         public RenderTexture Texture => _rt;
@@ -86,6 +114,7 @@ namespace HapticLens
         public bool RenderTarget(HapticLensTarget target, RoiSource roiSource, out RectInt roi, LensMode framing, float handRadius)
         {
             roi = default;
+            FramingJumped = false;
             if (_cam == null || _rt == null || target == null) return false;
 
             Camera view = viewCamera != null ? viewCamera : Camera.main;
@@ -126,6 +155,46 @@ namespace HapticLens
                 CurrentFov = Mathf.Clamp(2f * half, 1f, 150f);
                 _cam.nearClipPlane = Mathf.Max(0.005f, camDist - objRadius * 1.5f);
                 _cam.farClipPlane = isolateTarget ? camDist + objRadius * 2f : Mathf.Max(50f, camDist * 4f);
+            }
+            else if (framing == LensMode.WorldFixed)
+            {
+                Vector3 pos;
+                Quaternion rot;
+                float fov;
+                if (worldAnchor != null)
+                {
+                    pos = worldAnchor.position;
+                    rot = worldAnchor.rotation;
+                    fov = worldFov > 0f ? worldFov : 60f;
+                }
+                else
+                {
+                    if (_frozenFor != target)
+                    {
+                        _frozenFor = target;
+                        _frozen = false;
+                        _freezeAt = Time.unscaledTime + worldFreezeDelaySec;
+                    }
+                    if (!_frozen)
+                    {
+                        _frozenPos = eye;
+                        _frozenRot = Quaternion.LookRotation(toObj / dist, up);
+                        _frozenFov = worldFov > 0f ? worldFov
+                            : Mathf.Clamp(2f * Mathf.Atan(objRadius * worldPadding / dist) * Mathf.Rad2Deg, 1f, 150f);
+                        if (Time.unscaledTime >= _freezeAt)
+                        {
+                            _frozen = true;
+                            FramingJumped = true;
+                        }
+                    }
+                    pos = _frozenPos;
+                    rot = _frozenRot;
+                    fov = _frozenFov;
+                }
+                _cam.transform.SetPositionAndRotation(pos, rot);
+                CurrentFov = fov;
+                _cam.nearClipPlane = 0.02f;
+                _cam.farClipPlane = 100f;
             }
             else
             {
