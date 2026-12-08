@@ -9,16 +9,24 @@ using UnityEngine.InputSystem;
 namespace HapticLens
 {
     /// <summary>
-    /// Cycles the experiment conditions with the B button (right controller) or the B key:
-    /// the eye view (whole scene from the head), Baseline on the object alone, Baseline with MultiView, and the
-    /// proposed GatedHybrid with MultiView.
-    /// A preset sets <see cref="HapticLensController.mode"/> and the lens framing that mode uses
-    /// (<see cref="HapticLensLens.mode"/> in Baseline, <see cref="HandCameraSettings.lensMode"/> in GatedHybrid);
-    /// the controller then rebuilds and silences the outputs. The list can be edited in the Inspector.
+    /// Cycles experiment conditions with the B button (right controller) or the B key.
+    /// Two lists: the ablation of the proposed method (default) and the comparison conditions. A preset sets the
+    /// pipeline mode, the lens framing that mode uses (<see cref="HapticLensLens.mode"/> in Baseline,
+    /// <see cref="HandCameraSettings.lensMode"/> in GatedHybrid), the isolation, the analysis resolution and DoG
+    /// band (all presets: 64 x 64, 8 Hz, so only the ablated part differs) and the onset / tail gains of
+    /// <see cref="HapticHybridSynth"/>. The controller then rebuilds and silences the outputs.
     /// </summary>
     [DefaultExecutionOrder(90)]
     public class PipelinePresetSwitcher : MonoBehaviour
     {
+        public enum PresetSet
+        {
+            /// <summary>Full proposed method, then one part removed at a time, then the eye-view reference.</summary>
+            Ablation,
+            /// <summary>Eye view / Baseline object view / Baseline MultiView / Proposed.</summary>
+            Conditions,
+        }
+
         [Serializable]
         public class Preset
         {
@@ -27,26 +35,51 @@ namespace HapticLens
             public LensMode lensMode;
             [Tooltip("Render only the held object. Off = the lens sees the whole scene like the eye (UI layer excluded).")]
             public bool isolateTarget = true;
+            [Tooltip("Analysis image size (Baseline: controller.analysis, GatedHybrid: controller.handCamera).")]
+            public AnalysisResolution resolution = AnalysisResolution.R64;
+            [Tooltip("DoG motion frequency, Hz (8 Hz = 67 ms filter delay at 60 Hz).")]
+            [Range(1f, 15f)] public float motionFreqHz = 8f;
+            [Tooltip("GatedHybrid: engine onset gain (0 = no onset).")]
+            [Range(0f, 2f)] public float onsetGain = 1f;
+            [Tooltip("GatedHybrid: screen tail gain (0 = no HapticLens tail).")]
+            [Range(0f, 2f)] public float tailGain = 1f;
 
-            public Preset(string name, HapticPipelineMode mode, LensMode lensMode, bool isolateTarget = true)
+            public Preset(string name, HapticPipelineMode mode, LensMode lensMode, bool isolateTarget = true,
+                float onsetGain = 1f, float tailGain = 1f)
             {
                 this.name = name;
                 this.mode = mode;
                 this.lensMode = lensMode;
                 this.isolateTarget = isolateTarget;
+                this.onsetGain = onsetGain;
+                this.tailGain = tailGain;
             }
         }
 
+        const HapticPipelineMode B = HapticPipelineMode.Baseline, H = HapticPipelineMode.GatedHybrid;
+
         public HapticLensController controller;
-        public List<Preset> presets = new List<Preset>
+        [Tooltip("Which list the B button cycles.")]
+        public PresetSet set = PresetSet.Ablation;
+        public List<Preset> ablation = new List<Preset>
         {
-            // What the eye sees: head pose, fixed field of view, the whole scene (head, hand and background motion included).
-            new Preset("Eye view", HapticPipelineMode.Baseline, LensMode.HeadView, false),
-            // The first version: eye-positioned camera aimed at the held object, only the object rendered.
-            new Preset("Baseline (object view)", HapticPipelineMode.Baseline, LensMode.ObjectCentered),
-            new Preset("Baseline (MultiView)", HapticPipelineMode.Baseline, LensMode.MultiView),
-            new Preset("Proposed (MultiView)", HapticPipelineMode.GatedHybrid, LensMode.MultiView),
+            new Preset("A0 Full", H, LensMode.MultiView),
+            new Preset("A1 -Gate", B, LensMode.MultiView),                        // screen curve always on
+            new Preset("A2 -Tail", H, LensMode.MultiView, true, 1f, 0f),          // engine onset only
+            new Preset("A3 -Onset", H, LensMode.MultiView, true, 0f, 1f),         // gate + screen tail only
+            new Preset("A4 -MultiView", H, LensMode.ObjectCentered),              // single eye-positioned view
+            new Preset("R Eye view", B, LensMode.HeadView, false),                // whole scene from the head
         };
+        public List<Preset> conditions = new List<Preset>
+        {
+            new Preset("Eye view", B, LensMode.HeadView, false),
+            new Preset("Baseline (object view)", B, LensMode.ObjectCentered),
+            new Preset("Baseline (MultiView)", B, LensMode.MultiView),
+            new Preset("Proposed (MultiView)", H, LensMode.MultiView),
+        };
+        [Tooltip("At start, apply the preset that matches the current settings (or the first one), so every " +
+                 "setting of the condition, gains and resolution included, is in force from the first frame.")]
+        public bool applyOnStart = true;
         [Tooltip("Right controller B button cycles the presets.")]
         public bool useBButton = true;
         [Tooltip("Keyboard key that cycles the presets (desktop).")]
@@ -57,14 +90,16 @@ namespace HapticLens
         [Range(0f, 5f)] public float toastSeconds = 1.6f;
 
         public static PipelinePresetSwitcher Instance { get; private set; }
+        public List<Preset> Presets => set == PresetSet.Ablation ? ablation : conditions;
         /// <summary>Index of the active preset, -1 when the current settings match none.</summary>
         public int Current { get; private set; } = -1;
-        public string CurrentName => Current >= 0 && Current < presets.Count ? presets[Current].name : null;
+        public string CurrentName => Current >= 0 && Current < Presets.Count ? Presets[Current].name : null;
 
         const int UiLayer = 5;
         TextMesh _toast;
         float _toastUntil;
         bool _bWasDown;
+        HapticHybridSynth _synth;
 #if ENABLE_INPUT_SYSTEM && HAPTICLENS_INPUTSYSTEM
         InputAction _bAction;
 #endif
@@ -80,6 +115,11 @@ namespace HapticLens
             Current = MatchCurrent();
         }
 
+        void Start()
+        {
+            if (applyOnStart) Apply(Mathf.Max(0, MatchCurrent()), false);
+        }
+
         void OnDisable()
         {
             if (Instance == this) Instance = null;
@@ -91,31 +131,67 @@ namespace HapticLens
             if (_toast != null) Destroy(_toast.gameObject);
         }
 
+        HapticHybridSynth Synth
+        {
+            get
+            {
+                if (_synth == null && controller != null)
+                    _synth = controller.GetComponent<HapticHybridSynth>() ?? FindAnyObjectByType<HapticHybridSynth>();
+                return _synth;
+            }
+        }
+
+        bool Matches(Preset p)
+        {
+            if (p.mode != controller.mode || p.lensMode != controller.ActiveLensMode) return false;
+            if (controller.lens != null && p.isolateTarget != controller.lens.isolateTarget) return false;
+            bool baseline = p.mode == HapticPipelineMode.Baseline;
+            var res = baseline ? controller.analysis.resolution : controller.handCamera.resolution;
+            float freq = baseline ? controller.analysis.motionFreqHz : controller.handCamera.motionFreqHz;
+            if (res != p.resolution || !Mathf.Approximately(freq, p.motionFreqHz)) return false;
+            if (p.mode == HapticPipelineMode.GatedHybrid && Synth != null &&
+                (!Mathf.Approximately(Synth.onsetGain, p.onsetGain) || !Mathf.Approximately(Synth.tailGain, p.tailGain)))
+                return false;
+            return true;
+        }
+
         /// <summary>Index of the preset equal to the controller's current settings, or -1.</summary>
         int MatchCurrent()
         {
             if (controller == null) return -1;
-            for (int i = 0; i < presets.Count; i++)
-            {
-                var p = presets[i];
-                if (p.mode == controller.mode && p.lensMode == controller.ActiveLensMode &&
-                    (controller.lens == null || p.isolateTarget == controller.lens.isolateTarget)) return i;
-            }
+            var list = Presets;
+            for (int i = 0; i < list.Count; i++)
+                if (Matches(list[i])) return i;
             return -1;
         }
 
-        public void Next() => Apply(presets.Count == 0 ? -1 : (Current + 1) % presets.Count);
+        public void Next() => Apply(Presets.Count == 0 ? -1 : (Current + 1) % Presets.Count);
 
-        public void Apply(int index)
+        public void Apply(int index) => Apply(index, true);
+
+        void Apply(int index, bool announce)
         {
-            if (controller == null || index < 0 || index >= presets.Count) return;
-            var p = presets[index];
+            var list = Presets;
+            if (controller == null || index < 0 || index >= list.Count) return;
+            var p = list[index];
             controller.mode = p.mode;
             if (p.mode == HapticPipelineMode.Baseline)
             {
                 if (controller.lens != null) controller.lens.mode = p.lensMode;
+                controller.analysis.resolution = p.resolution;
+                controller.analysis.motionFreqHz = p.motionFreqHz;
             }
-            else controller.handCamera.lensMode = p.lensMode;
+            else
+            {
+                controller.handCamera.lensMode = p.lensMode;
+                controller.handCamera.resolution = p.resolution;
+                controller.handCamera.motionFreqHz = p.motionFreqHz;
+                if (Synth != null)
+                {
+                    Synth.onsetGain = p.onsetGain;
+                    Synth.tailGain = p.tailGain;
+                }
+            }
             if (controller.lens != null) controller.lens.isolateTarget = p.isolateTarget;
             Current = index;
 
@@ -125,9 +201,10 @@ namespace HapticLens
                 if (setRecorderCondition) rec.condition = p.name;
                 rec.LogEvent("preset", "", HapticHand.None, p.name);
             }
-            Debug.Log($"[HapticLens] Preset {index + 1}/{presets.Count}: {p.name} ({p.mode}, {p.lensMode}, " +
-                      $"{(p.isolateTarget ? "object only" : "whole scene")})");
-            ShowToast($"{index + 1}/{presets.Count}  {p.name}");
+            Debug.Log($"[HapticLens] Preset {index + 1}/{list.Count}: {p.name} ({p.mode}, {p.lensMode}, " +
+                      $"{(p.isolateTarget ? "object only" : "whole scene")}, {(int)p.resolution}^2, {p.motionFreqHz:0.#} Hz" +
+                      (p.mode == HapticPipelineMode.GatedHybrid ? $", onset x{p.onsetGain:0.##}, tail x{p.tailGain:0.##})" : ")"));
+            if (announce) ShowToast($"{index + 1}/{list.Count}  {p.name}");
         }
 
         void Update()
