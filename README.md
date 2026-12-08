@@ -93,17 +93,15 @@ HUD 왼쪽 위에 **렌즈 영상**, **움직임장**(색 = 방향, 밝기 = 크
 - **Quest 단독 빌드**: Build Settings에서 Android로 전환 (Android 모듈 필요). OpenXR + Meta Quest feature, IL2CPP/ARM64는 설정돼 있습니다. 성능을 위해 `analysis.resolution = R64` 권장.
 - **A 버튼(오른손) / X 버튼(왼손)으로 잡고**, 트리거로 사용합니다. **오른손 조이스틱으로 이동**, 왼손 조이스틱은 순간이동(앞으로 밀기)과 스냅 회전입니다(`XRInputLayout`, Inspector에서 그립 / XRI 기본 배치로 되돌릴 수 있음). 잡은 손의 컨트롤러로 진동이 나갑니다.
 - **B 버튼(오른손, 데스크톱은 B 키)으로 실험 조건을 순환**합니다 (`PipelinePresetSwitcher`, Inspector에서 목록 수정 가능).
-  모든 조건은 **64×64, DoG 8 Hz**로 같고, 빠진 구성요소만 다릅니다. `set`으로 목록을 고릅니다.
+  모든 조건은 **64×64, DoG 8 Hz**이고 **진동은 화면(HapticLens 곡선)에서만** 나옵니다. 빠진 구성요소만 다릅니다. `set`으로 목록을 고릅니다.
 
   `Ablation` (기본):
 
   | 조건 | 설정 | 빠진 것 |
   |---|---|---|
-  | A0 Full | GatedHybrid + MultiView | 없음 |
-  | A1 -Gate | Baseline + MultiView | 게이트·onset (화면 곡선 상시 출력) |
-  | A2 -Tail | GatedHybrid + MultiView, `tailGain` 0 | 화면 곡선 (엔진 onset만) |
-  | A3 -Onset | GatedHybrid + MultiView, `onsetGain` 0 | 엔진 onset (게이트 안 화면 꼬리만) |
-  | A4 -MultiView | GatedHybrid + ObjectCentered | 3방향 뷰 (단일 뷰) |
+  | A0 Full | GatedHybrid + MultiView | 없음 (엔진 게이트 안의 화면 곡선) |
+  | A1 -Gate | Baseline + MultiView | 게이트 (화면 곡선 상시 출력) |
+  | A2 -MultiView | GatedHybrid + ObjectCentered | 3방향 뷰 (단일 뷰) |
   | R Eye view | Baseline + HeadView, `isolateTarget` 끔 | 전부 (장면 전체를 머리 시점으로, 원본 HapticLens 방식) |
 
   `Conditions`: Eye view / Baseline (object view) / Baseline (MultiView) / Proposed (MultiView).
@@ -122,13 +120,13 @@ HUD 왼쪽 위에 **렌즈 영상**, **움직임장**(색 = 방향, 밝기 = 크
 | 모드 | 동작 |
 |---|---|
 | **Baseline** | 첫 버전 그대로. 잡은 물체의 HapticLens 프레임이 곧바로 출력으로 갑니다(연속, 영상만, 필터 지연만큼 늦음). |
-| **GatedHybrid** | 아래 그림 구조. 엔진 이벤트가 게이트를 열고 시작 진동을 **같은 프레임**에 내보내며, 손 주변 카메라의 HapticLens 곡선이 꼬리를 채웁니다. 게이트가 닫혀 있으면 영상이 무엇을 보여도 진동하지 않습니다. |
+| **GatedHybrid** | 아래 그림 구조. 엔진 이벤트는 게이트만 열고, 진동(진폭·주파수)은 **HapticLens 화면 곡선에서만** 나옵니다. 게이트가 닫혀 있으면 영상이 무엇을 보여도 진동하지 않습니다. `HapticHybridSynth.engineOnset`을 켜면 이벤트 세기를 같은 프레임에 시작 진동으로도 내보냅니다(화면에서 나오지 않은 진동, 약 0.1 s 빠름). |
 
 ```
 ContactHook (충돌, 충격량) ─┐
 ParticleHook (파티클 시작) ─┼─▶ HapticGate (같은 프레임 반응) ─┐
 ActivationHook (트리거)* ──┘                                    ├─▶ HapticSynth ─▶ 출력 (손별 진폭, 주파수)
-HandCamera (64×64 손 주변) ─▶ FeaturePass (몇 프레임 지연) ────┘    시작 = 엔진 값, 꼬리 = 화면 곡선
+HandCamera (64×64, MultiView) ─▶ FeaturePass (몇 프레임 지연) ──┘    출력 = 게이트 × 화면 곡선
 ```
 \* ActivationHook은 원래 스케치에 없는 추가 항목입니다. 없으면 드릴·선풍기처럼 트리거로 움직이는 물체는 게이트가 열리지 않습니다. `HapticHybridSynth.activation`을 끄면 스케치와 똑같이 동작합니다.
 
@@ -138,9 +136,10 @@ HandCamera (64×64 손 주변) ─▶ FeaturePass (몇 프레임 지연) ──�
   - `ActivationHook`: 트리거 값.
   - 그 밖의 데모 이벤트(Custom): 심장 박동, 화면 재생 중, 액체 출렁임.
 - **화면에서 뽑는 값**: `handCamera` 설정(기본 64×64, `MultiView` = 물체 둘레 직교 카메라 3대, DoG 8 Hz → 필터 지연 약 67 ms). `HandCentered`(쥔 지점 주변 반경 0.2 m)로 바꿀 수 있음.
-- **합성** (`HapticHybridSynth`): 출력 = max(시작 진동, 게이트 × 화면 꼬리).
-  - 시작 진동(엔진 값)은 화면 곡선이 따라올 때까지(측정한 파이프라인 지연) 유지했다가 `onsetFadeSec`로 줄어듭니다.
+- **합성** (`HapticHybridSynth`): 출력 = 게이트 × 화면 곡선 (`engineOnset`을 켜면 max(시작 진동, 게이트 × 화면 곡선)).
   - 게이트는 단발 이벤트 뒤 `tailWindowSec`(0.6 s) 동안, 지속 이벤트는 이어지는 동안 + `sustainReleaseSec` 동안 열립니다.
+  - 게이트는 **화면 프레임이 보여 주는 시각**(캡처 시각 − 필터 지연)에서 평가합니다(`alignGateToScreen`). 그래서 이벤트 장면부터 통과하고, 이벤트 이전 장면은 통과하지 않습니다. 대신 진동은 이벤트 후 약 필터 지연 + readback(약 0.1 s) 뒤에 시작합니다.
+  - `engineOnset`을 켜면 시작 진동(엔진 값)이 화면 곡선이 따라올 때까지 유지되다가 `onsetFadeSec`로 줄어듭니다.
 - **기록**: 엔진 이벤트는 `engine_contact` 같은 이벤트 행으로, 실제로 보낸 진동은 `output` 행으로 남습니다(signal = 화면 꼬리, envelope = 엔진 시작 진동, derivative = 게이트, note = 우세한 쪽).
 - **VR 패널**: 그래프의 흰 선이 실제로 보낸 진폭이고, 아래 줄에 게이트 상태가 표시됩니다.
 
