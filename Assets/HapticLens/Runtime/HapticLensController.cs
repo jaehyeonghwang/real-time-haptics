@@ -115,6 +115,7 @@ namespace HapticLens
         int _epoch;
         HapticPipelineMode _lastMode;
         LensMode _lastFraming;
+        bool _lastIsolate;
         string _configKey;
 
         void OnEnable()
@@ -128,6 +129,7 @@ namespace HapticLens
             _cmd = new CommandBuffer { name = "HapticLens" };
             _lastMode = mode;
             _lastFraming = ActiveLensMode;
+            _lastIsolate = lens != null && lens.isolateTarget;
             Rebuild();
         }
 
@@ -236,9 +238,11 @@ namespace HapticLens
                 _lastMode = mode;
                 SilenceAll(); // the other path owns the outputs from now on
             }
-            if (_lastFraming != ActiveLensMode)
+            if (_lastFraming != ActiveLensMode || _lastIsolate != lens.isolateTarget)
             {
-                _lastFraming = ActiveLensMode; // another camera: the temporal history and normalisation no longer apply
+                // Another camera or another image content: the temporal history and normalisation no longer apply.
+                _lastFraming = ActiveLensMode;
+                _lastIsolate = lens.isolateTarget;
                 lens.ResetFraming();
                 ResetState();
             }

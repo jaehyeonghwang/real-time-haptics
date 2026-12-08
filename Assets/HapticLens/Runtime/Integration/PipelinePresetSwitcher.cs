@@ -10,7 +10,8 @@ namespace HapticLens
 {
     /// <summary>
     /// Cycles the experiment conditions with the B button (right controller) or the B key:
-    /// Baseline with the eye-view lens, Baseline with MultiView, and the proposed GatedHybrid with MultiView.
+    /// the eye view (whole scene from the head), Baseline on the object alone, Baseline with MultiView, and the
+    /// proposed GatedHybrid with MultiView.
     /// A preset sets <see cref="HapticLensController.mode"/> and the lens framing that mode uses
     /// (<see cref="HapticLensLens.mode"/> in Baseline, <see cref="HandCameraSettings.lensMode"/> in GatedHybrid);
     /// the controller then rebuilds and silences the outputs. The list can be edited in the Inspector.
@@ -24,19 +25,25 @@ namespace HapticLens
             public string name;
             public HapticPipelineMode mode;
             public LensMode lensMode;
+            [Tooltip("Render only the held object. Off = the lens sees the whole scene like the eye (UI layer excluded).")]
+            public bool isolateTarget = true;
 
-            public Preset(string name, HapticPipelineMode mode, LensMode lensMode)
+            public Preset(string name, HapticPipelineMode mode, LensMode lensMode, bool isolateTarget = true)
             {
                 this.name = name;
                 this.mode = mode;
                 this.lensMode = lensMode;
+                this.isolateTarget = isolateTarget;
             }
         }
 
         public HapticLensController controller;
         public List<Preset> presets = new List<Preset>
         {
-            new Preset("Baseline (eye view)", HapticPipelineMode.Baseline, LensMode.ObjectCentered),
+            // What the eye sees: head pose, fixed field of view, the whole scene (head, hand and background motion included).
+            new Preset("Eye view", HapticPipelineMode.Baseline, LensMode.HeadView, false),
+            // The first version: eye-positioned camera aimed at the held object, only the object rendered.
+            new Preset("Baseline (object view)", HapticPipelineMode.Baseline, LensMode.ObjectCentered),
             new Preset("Baseline (MultiView)", HapticPipelineMode.Baseline, LensMode.MultiView),
             new Preset("Proposed (MultiView)", HapticPipelineMode.GatedHybrid, LensMode.MultiView),
         };
@@ -91,7 +98,8 @@ namespace HapticLens
             for (int i = 0; i < presets.Count; i++)
             {
                 var p = presets[i];
-                if (p.mode == controller.mode && p.lensMode == controller.ActiveLensMode) return i;
+                if (p.mode == controller.mode && p.lensMode == controller.ActiveLensMode &&
+                    (controller.lens == null || p.isolateTarget == controller.lens.isolateTarget)) return i;
             }
             return -1;
         }
@@ -108,6 +116,7 @@ namespace HapticLens
                 if (controller.lens != null) controller.lens.mode = p.lensMode;
             }
             else controller.handCamera.lensMode = p.lensMode;
+            if (controller.lens != null) controller.lens.isolateTarget = p.isolateTarget;
             Current = index;
 
             var rec = controller.recorder;
@@ -116,7 +125,8 @@ namespace HapticLens
                 if (setRecorderCondition) rec.condition = p.name;
                 rec.LogEvent("preset", "", HapticHand.None, p.name);
             }
-            Debug.Log($"[HapticLens] Preset {index + 1}/{presets.Count}: {p.name} ({p.mode}, {p.lensMode})");
+            Debug.Log($"[HapticLens] Preset {index + 1}/{presets.Count}: {p.name} ({p.mode}, {p.lensMode}, " +
+                      $"{(p.isolateTarget ? "object only" : "whole scene")})");
             ShowToast($"{index + 1}/{presets.Count}  {p.name}");
         }
 

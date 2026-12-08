@@ -93,9 +93,10 @@ HUD 왼쪽 위에 **렌즈 영상**, **움직임장**(색 = 방향, 밝기 = 크
 - **Quest 단독 빌드**: Build Settings에서 Android로 전환 (Android 모듈 필요). OpenXR + Meta Quest feature, IL2CPP/ARM64는 설정돼 있습니다. 성능을 위해 `analysis.resolution = R64` 권장.
 - **A 버튼(오른손) / X 버튼(왼손)으로 잡고**, 트리거로 사용합니다. **오른손 조이스틱으로 이동**, 왼손 조이스틱은 순간이동(앞으로 밀기)과 스냅 회전입니다(`XRInputLayout`, Inspector에서 그립 / XRI 기본 배치로 되돌릴 수 있음). 잡은 손의 컨트롤러로 진동이 나갑니다.
 - **B 버튼(오른손, 데스크톱은 B 키)으로 실험 조건을 순환**합니다 (`PipelinePresetSwitcher`, Inspector에서 목록 수정 가능):
-  1. Baseline (eye view) = `Baseline` + `ObjectCentered` (눈 위치에서 물체를 보는 시야)
-  2. Baseline (MultiView) = `Baseline` + `MultiView`
-  3. Proposed (MultiView) = `GatedHybrid` + `MultiView`
+  1. Eye view = `Baseline` + `HeadView`, `isolateTarget` 끔: 눈에 보이는 장면 전체(머리·손·배경 움직임 포함)를 그대로 분석, ROI는 잡은 물체의 기능 부위
+  2. Baseline (object view) = `Baseline` + `ObjectCentered`, 물체만 렌더 (처음 버전)
+  3. Baseline (MultiView) = `Baseline` + `MultiView`
+  4. Proposed (MultiView) = `GatedHybrid` + `MultiView`
 
   바꿀 때 눈앞에 조건 이름이 잠깐 뜨고, VR 패널 머리줄에도 표시됩니다. 레코더의 `condition` 열이 조건 이름으로 바뀌고 `preset` 이벤트 행이 남습니다(`setRecorderCondition`).
 - XRI 리그의 기본 호버/선택 진동(SimpleHapticFeedback)은 꺼서, 컨트롤러에는 HapticLens 파이프라인이 만든 진동만 나갑니다(`XRIHapticPlayerOutput.exclusive`).
