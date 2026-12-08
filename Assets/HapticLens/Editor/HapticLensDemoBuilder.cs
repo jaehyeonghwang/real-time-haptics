@@ -220,6 +220,7 @@ namespace HapticLens.EditorTools
 
             go.AddComponent<HapticLensDebugHUD>().controller = controller;
             go.AddComponent<HapticLensVRPanel>().controller = controller;
+            go.AddComponent<PipelinePresetSwitcher>().controller = controller;
             var hybrid = go.AddComponent<HapticHybridSynth>();
             hybrid.controller = controller;
             hybrid.autoAddHooks = true; // hooks are also added to each object by Finish()

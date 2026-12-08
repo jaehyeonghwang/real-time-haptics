@@ -280,6 +280,9 @@ namespace HapticLens
             string head = target != null
                 ? $"<b>{target.displayName}</b>  <color=#aaaaaa>[{controller.ActiveHand}] trigger {target.Activation:0.00}  {controller.mode}</color>"
                 : "<color=#aaaaaa>nothing held</color>";
+            var preset = PipelinePresetSwitcher.Instance;
+            if (preset != null && preset.CurrentName != null)
+                head += $"\n<color=#ffd84a>{preset.Current + 1}/{preset.presets.Count} {preset.CurrentName}</color>  <color=#888888>(B: next)</color>";
             if (controller.ViewCount > 1 && controller.lens != null)
                 head += $"\n<color=#aaaaaa>MultiView {controller.lens.multiViewAxes} axes, {controller.lens.multiViewCombine} of {controller.ViewCount} views</color>";
             string outs = "";

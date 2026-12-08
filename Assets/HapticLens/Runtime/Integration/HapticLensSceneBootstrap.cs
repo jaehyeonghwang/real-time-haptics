@@ -18,6 +18,8 @@ namespace HapticLens
                 go.AddComponent<HapticLensVRPanel>().controller = controller;
             if (Object.FindAnyObjectByType<HapticHybridSynth>(FindObjectsInactive.Include) == null)
                 go.AddComponent<HapticHybridSynth>().controller = controller;
+            if (Object.FindAnyObjectByType<PipelinePresetSwitcher>(FindObjectsInactive.Include) == null)
+                go.AddComponent<PipelinePresetSwitcher>().controller = controller;
 #if HAPTICLENS_XRI3
             if (Object.FindAnyObjectByType<XRControllerVisualHider>(FindObjectsInactive.Include) == null)
                 go.AddComponent<XRControllerVisualHider>();

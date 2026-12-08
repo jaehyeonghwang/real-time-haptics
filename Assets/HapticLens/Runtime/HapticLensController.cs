@@ -114,6 +114,7 @@ namespace HapticLens
         int _tick;
         int _epoch;
         HapticPipelineMode _lastMode;
+        LensMode _lastFraming;
         string _configKey;
 
         void OnEnable()
@@ -126,6 +127,7 @@ namespace HapticLens
             if (motionShader == null) motionShader = Resources.Load<ComputeShader>("HapticLensMotion");
             _cmd = new CommandBuffer { name = "HapticLens" };
             _lastMode = mode;
+            _lastFraming = ActiveLensMode;
             Rebuild();
         }
 
@@ -233,6 +235,12 @@ namespace HapticLens
             {
                 _lastMode = mode;
                 SilenceAll(); // the other path owns the outputs from now on
+            }
+            if (_lastFraming != ActiveLensMode)
+            {
+                _lastFraming = ActiveLensMode; // another camera: the temporal history and normalisation no longer apply
+                lens.ResetFraming();
+                ResetState();
             }
 
             if (current != _target || hand != _hand)
