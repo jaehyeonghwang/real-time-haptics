@@ -1,0 +1,379 @@
+﻿item_id,item_ids,affordance,canonical_action,object_ko,sentence_en,material,merged_thermal,n,vib_rate,vib_on,agreement,n_weak,n_strong,n_any,p_strong,intensity,n_intensity,amplitude_if_on,expected_amplitude,p_dense,p_sharp,p_rough,n_feel_na
+1,[1],Write,WRITE_DRAW,볼펜,Write on something with a ballpoint pen.,,[],16,0.625,True,0.625,6,1,3,0.1429,weak,7,0.6429,0.4018,1.0,0.2,0.0,1
+2,[2],Draw,WRITE_DRAW,연필,Draw on something with a pencil.,,[],16,0.625,True,0.625,9,0,1,0.0,weak,9,0.5,0.3125,1.0,0.3333,0.5,0
+3,[3],Draw,WRITE_DRAW,색연필,Draw on something with a colored pencil.,,[],16,0.8125,True,0.8125,12,0,1,0.0,weak,12,0.5,0.4062,0.5,0.0,0.1111,0
+4,[4],Draw,WRITE_DRAW,붓펜,Draw on something with a brush pen.,,[],16,0.6875,True,0.6875,9,2,0,0.1818,weak,11,0.6818,0.4687,1.0,0.3333,0.1,1
+5,[5],Paint,WRITE_DRAW,스펀지 붓,Paint something with a sponge brush.,,[],16,0.6875,True,0.6875,11,0,0,0.0,weak,11,0.5,0.3438,1.0,0.0,0.1111,0
+6,[6],Paint,WRITE_DRAW,미니 롤러,Paint something with a mini roller.,,[],16,0.75,True,0.75,9,2,1,0.1818,weak,11,0.6818,0.5114,0.5,0.0,0.0,0
+7,[7],Hit,HIT,망치,Hit something with a steel hammer.,강철,[],16,0.875,True,0.875,0,14,0,1.0,strong,14,1.5,1.3125,1.0,0.2308,1.0,0
+8,[8],Hit,HIT,망치,Hit something with a rubber hammer.,고무,[],16,0.9375,True,0.9375,3,12,0,0.8,strong,15,1.3,1.2188,0.6667,0.0,1.0,0
+9,[9],Hit,HIT,망치,Hit something with a wooden hammer.,나무,[],16,0.8125,True,0.8125,0,13,0,1.0,strong,13,1.5,1.2188,0.5,0.0,1.0,0
+10,[10],Hit,HIT,망치,Hit something with a plastic hammer.,플라스틱,[],16,0.8125,True,0.8125,7,6,0,0.4615,weak,13,0.9615,0.7812,0.0,0.1667,1.0,0
+11,[11],Hit,HIT,주걱,Hit something with a steel spatula.,강철,[],16,0.8125,True,0.8125,0,11,2,1.0,strong,11,1.5,1.2188,,0.2,0.8,0
+12,[12],Hit,HIT,주걱,Hit something with a rubber spatula.,고무,[],16,0.875,True,0.875,10,4,0,0.2857,weak,14,0.7857,0.6875,0.5,0.0,0.25,0
+13,[13],Hit,HIT,주걱,Hit something with a wooden spatula.,나무,[],16,0.75,True,0.75,8,4,0,0.3333,weak,12,0.8333,0.625,0.3333,0.7143,1.0,0
+14,[14],Hit,HIT,주걱,Hit something with a plastic spatula.,플라스틱,[],16,0.875,True,0.875,7,7,0,0.5,weak,14,1.0,0.875,0.5,0.3333,0.5,0
+15,[15],Hit,HIT,공,Hit something with a steel ball.,강철,[],16,0.8125,True,0.8125,1,12,0,0.9231,strong,13,1.4231,1.1562,0.3333,0.0833,1.0,0
+16,[16],Hit,HIT,공,Hit something with a rubber ball.,고무,[],16,0.6875,True,0.6875,6,4,1,0.4,weak,10,0.9,0.6188,0.0,0.0,0.5,0
+17,[17],Hit,HIT,공,Hit something with a wooden ball.,나무,[],16,0.75,True,0.75,8,3,1,0.2727,weak,11,0.7727,0.5795,1.0,0.2,1.0,0
+18,[18],Hit,HIT,공,Hit something with a plastic ball.,플라스틱,[],16,0.6875,True,0.6875,8,2,1,0.2,weak,10,0.7,0.4812,1.0,0.4444,0.4,0
+19,[19],Tap,HIT,스틱,Lightly tap something with a steel stick.,강철,[],16,0.875,True,0.875,8,6,0,0.4286,weak,14,0.9286,0.8125,0.8,0.6,0.4,1
+20,[20],Tap,HIT,스틱,Lightly tap something with a rubber stick.,고무,[],16,0.875,True,0.875,13,0,1,0.0,weak,13,0.5,0.4375,0.1667,0.3333,0.0,0
+21,[21],Tap,HIT,스틱,Lightly tap something with a wooden stick.,나무,[],16,0.625,True,0.625,8,1,1,0.1111,weak,9,0.6111,0.3819,0.5,0.5,0.0,0
+22,[22],Tap,HIT,스틱,Lightly tap something with a plastic stick.,플라스틱,[],16,0.75,True,0.75,12,0,0,0.0,weak,12,0.5,0.375,0.0,0.5,0.0,1
+23,[23],Tap,HIT,노커,Tap something with a door knocker.,,[],16,0.75,True,0.75,6,4,2,0.4,weak,10,0.9,0.675,0.6667,0.1,0.6667,0
+24,[24],Tap,HIT,손전등,Tap with a flashlight.,,[],16,0.875,True,0.875,10,4,0,0.2857,weak,14,0.7857,0.6875,0.0,0.1667,0.4,0
+25,[25],Tap,HIT,렌치,Tap something with a wrench.,,[],16,0.9375,True,0.9375,4,8,3,0.6667,strong,12,1.1667,1.0938,0.25,0.2222,0.8333,0
+26,[26],Tighten,FASTEN_ATTACH,십자드라이버,Tighten something with a Phillips screwdriver.,,[],16,0.5625,True,0.5625,9,0,0,0.0,weak,9,0.5,0.2812,0.5714,0.5,0.5,1
+27,[27],Tie,FASTEN_ATTACH,케이블 타이 건,Tie something with a cable tie gun.,,[],16,0.4375,False,0.5625,7,0,0,0.0,weak,7,0.5,0.2188,0.3333,0.75,,1
+28,[28],Lock,FASTEN_ATTACH,열쇠,Lock something with a key.,,[],16,0.5625,True,0.5625,7,2,0,0.2222,weak,9,0.7222,0.4062,1.0,1.0,0.4286,0
+29,[29],Lock,FASTEN_ATTACH,자물쇠,Lock something with a padlock.,,[],16,0.5625,True,0.5625,7,0,2,0.0,weak,7,0.5,0.2812,0.5,0.6667,0.8333,1
+30,[30],Lock,FASTEN_ATTACH,카라비너,Lock something with a carabiner.,,[],16,0.625,True,0.625,8,2,0,0.2,weak,10,0.7,0.4375,1.0,0.8333,0.3333,0
+31,[31],Seal,FASTEN_ATTACH,실링 테이프,Seal something with sealing tape.,,[],16,0.75,True,0.75,9,2,1,0.1818,weak,11,0.6818,0.5114,0.6667,1.0,0.5,0
+32,[32],Plug,FASTEN_ATTACH,마개,Plug something with a stopper.,,[],16,0.375,False,0.625,6,0,0,0.0,weak,6,0.5,0.1875,,0.0,0.0,3
+33,[33],Hold,GRAB_HOLD,볼펜,Hold an object that can be held in one hand.,,[],16,0.6875,True,0.6875,9,1,1,0.1,weak,10,0.6,0.4125,0.0,0.0,0.0,6
+34,[34],Hold,GRAB_HOLD,마라카스,Hold maracas.,,[],16,0.8125,True,0.8125,10,2,1,0.1667,weak,12,0.6667,0.5417,1.0,0.6,0.4286,1
+35,[35],Hold,GRAB_HOLD,종,Hold a bell.,,[],16,0.5625,True,0.5625,9,0,0,0.0,weak,9,0.5,0.2812,0.3333,0.0,0.2,0
+36,[36],Grasp,GRAB_HOLD,막대,Grasp a steel object that can be held in one hand.,강철,[],16,0.1875,False,0.8125,1,0,2,0.0,weak,1,0.5,0.0938,,0.0,,1
+37,[37],Grasp,GRAB_HOLD,막대,Grasp a rubber object that can be held in one hand.,고무,[],16,0.25,False,0.75,4,0,0,0.0,weak,4,0.5,0.125,,0.0,0.0,0
+38,[38],Grasp,GRAB_HOLD,막대,Grasp a wooden object that can be held in one hand.,나무,[],16,0.5625,True,0.5625,9,0,0,0.0,weak,9,0.5,0.2812,0.0,0.0,0.25,1
+39,[39],Grasp,GRAB_HOLD,막대,Grasp a plastic object that can be held in one hand.,플라스틱,[],16,0.25,False,0.75,3,1,0,0.25,weak,4,0.75,0.1875,0.0,0.0,0.0,0
+40,"[40, 41]",Hold,GRAB_HOLD,병,Hold a bottle.,,"['차가운', '뜨거운']",32,0.0938,False,0.9062,2,1,0,0.3333,weak,3,0.8333,0.0781,,0.0,0.5,0
+42,"[42, 45]",Hold,GRAB_HOLD,컵,Hold a steel cup.,강철,"['차가운', '뜨거운']",32,0.25,False,0.75,8,0,0,0.0,weak,8,0.5,0.125,0.0,0.0,0.3333,2
+43,"[43, 46]",Hold,GRAB_HOLD,컵,Hold a wooden cup.,나무,"['차가운', '뜨거운']",32,0.4062,False,0.5938,12,0,1,0.0,weak,12,0.5,0.2031,1.0,0.1667,0.3333,3
+44,"[44, 47]",Hold,GRAB_HOLD,컵,Hold a plastic cup.,플라스틱,"['차가운', '뜨거운']",32,0.25,False,0.75,7,0,1,0.0,weak,7,0.5,0.125,,0.0,0.0,4
+48,[48],Press,PRESS_SQUEEZE,리모컨,Press a remote control.,,[],16,0.75,True,0.75,12,0,0,0.0,weak,12,0.5,0.375,0.5,0.2857,0.1667,0
+49,[49],Press,PRESS_SQUEEZE,스테이플러,Press a stapler.,,[],16,0.75,True,0.75,7,4,1,0.3636,weak,11,0.8636,0.6477,0.25,0.6364,0.75,0
+50,[50],Press,PRESS_SQUEEZE,스프레이 병,Press a spray bottle.,,[],16,0.8125,True,0.8125,12,1,0,0.0769,weak,13,0.5769,0.4687,1.0,0.5,0.125,0
+51,[51],Pinch,PRESS_SQUEEZE,빨래집게,Pinch something with a clothespin.,,[],16,0.5625,True,0.5625,8,1,0,0.1111,weak,9,0.6111,0.3438,0.75,0.8,0.5,0
+52,[52],Wipe,CLEAN,마른 천,Wipe something with a dry cloth.,,[],16,0.5,True,0.5,8,0,0,0.0,weak,8,0.5,0.25,0.25,,0.1429,0
+53,[53],Wipe,CLEAN,물티슈,Wipe something with a wet wipe.,,[],16,0.5,True,0.5,8,0,0,0.0,weak,8,0.5,0.25,0.25,1.0,0.4,1
+54,[54],Wipe,CLEAN,스펀지,Wipe something with a sponge.,,[],16,0.6875,True,0.6875,10,1,0,0.0909,weak,11,0.5909,0.4062,0.75,0.5,0.375,0
+55,[55],Wipe,CLEAN,유리 닦이,Wipe something with a squeegee.,,[],16,0.8125,True,0.8125,11,0,2,0.0,weak,11,0.5,0.4062,0.8333,0.5,0.375,0
+56,[56],Wipe,CLEAN,면봉,Wipe something with a cotton swab.,,[],16,0.8125,True,0.8125,13,0,0,0.0,weak,13,0.5,0.4062,0.2857,0.0,0.2222,0
+57,[57],Wipe,CLEAN,청소 브러시,Wipe something with a cleaning brush.,,[],16,0.75,True,0.75,10,2,0,0.1667,weak,12,0.6667,0.5,0.5,1.0,0.25,1
+58,[58],Wipe,CLEAN,먼지떨이,Wipe something with a duster.,,[],16,0.6875,True,0.6875,11,0,0,0.0,weak,11,0.5,0.3438,0.4,0.3333,0.1111,0
+59,[59],Wipe,CLEAN,렌즈 클리너,Wipe something with a lens cleaner.,,[],16,0.75,True,0.75,12,0,0,0.0,weak,12,0.5,0.375,0.8,0.0,0.0,0
+60,[60],Wipe,CLEAN,수세미,Wipe something with a scouring pad.,,[],16,0.8125,True,0.8125,13,0,0,0.0,weak,13,0.5,0.4062,0.5,1.0,0.8182,0
+61,[61],Sweep,CLEAN,미니 빗자루,Sweep something away with a mini broom.,,[],16,0.8125,True,0.8125,12,0,1,0.0,weak,12,0.5,0.4062,0.5,0.5,0.5,0
+62,[62],Touch,TOUCH,스타일러스 펜,Touch something with a stylus.,,[],16,0.5,True,0.5,8,0,0,0.0,weak,8,0.5,0.25,0.6667,0.25,0.0,1
+63,[63],Touch,TOUCH,붓,Touch something with a feather.,,[],16,0.5625,True,0.5625,9,0,0,0.0,weak,9,0.5,0.2812,0.5,1.0,0.0,1
+64,[64],Touch,TOUCH,손가락 모형,Touch something with a finger model.,,[],16,0.4375,False,0.5625,6,0,1,0.0,weak,6,0.5,0.2188,1.0,0.0,0.0,1
+65,[65],Touch,TOUCH,마사지 볼,Touch something with a massage ball.,,[],16,0.4375,False,0.5625,6,1,0,0.1429,weak,7,0.6429,0.2812,,0.0,0.2,0
+66,[66],Touch,TOUCH,촉각 브러시,Touch something with a tactile brush.,,[],16,0.625,True,0.625,8,1,1,0.1111,weak,9,0.6111,0.3819,0.5,0.5,0.25,1
+67,[67],Touch,TOUCH,막대,Touch something with a plastic rod.,플라스틱,[],16,0.5625,True,0.5625,9,0,0,0.0,weak,9,0.5,0.2812,0.0,0.2857,0.0,1
+68,[68],Touch / roll,TOUCH,마사지 볼,Roll a massage ball to feel a surface.,,[],16,0.75,True,0.75,6,5,1,0.4545,weak,11,0.9545,0.7159,0.6,0.0,0.0,0
+69,[69],Rub,BRUSH_RUB,천,Rub something with cloth.,,[],16,0.8125,True,0.8125,13,0,0,0.0,weak,13,0.5,0.4062,1.0,0.3333,0.0833,0
+70,[70],Rub,BRUSH_RUB,스펀지,Rub something with a sponge.,,[],16,0.9375,True,0.9375,15,0,0,0.0,weak,15,0.5,0.4688,0.6667,0.3333,0.1667,0
+71,[71],Rub,BRUSH_RUB,지우개,Rub something with an eraser.,,[],16,0.9375,True,0.9375,12,3,0,0.2,weak,15,0.7,0.6562,0.75,0.0,0.2,0
+72,[72],Rub,BRUSH_RUB,수세미,Rub something with a scouring pad.,,[],16,0.875,True,0.875,10,4,0,0.2857,weak,14,0.7857,0.6875,0.5714,0.0,0.7273,1
+73,[73],Rub,BRUSH_RUB,마사지 볼,Rub something with a massage ball.,,[],16,0.875,True,0.875,7,4,3,0.3636,weak,11,0.8636,0.7557,0.5,0.0,0.1111,1
+74,[74],Rub,BRUSH_RUB,패드,Rub something with a rubber pad.,고무,[],16,0.875,True,0.875,9,4,1,0.3077,weak,13,0.8077,0.7067,0.8333,0.2857,0.6,0
+75,[75],Rub,BRUSH_RUB,면봉,Rub something with a cotton swab.,,[],16,0.75,True,0.75,12,0,0,0.0,weak,12,0.5,0.375,0.8333,0.0,0.125,0
+76,[76],Rub,BRUSH_RUB,손 브러시,Rub something with a hand brush.,,[],16,0.875,True,0.875,13,1,0,0.0714,weak,14,0.5714,0.5,0.7143,0.5,0.0909,1
+77,[77],Rub,BRUSH_RUB,구두솔,Rub something with a shoe brush.,,[],16,0.8125,True,0.8125,10,2,1,0.1667,weak,12,0.6667,0.5417,0.4545,0.0,0.1429,0
+78,[78],Rub,BRUSH_RUB,유리 닦이,Rub something with a squeegee.,,[],16,0.875,True,0.875,11,3,0,0.2143,weak,14,0.7143,0.625,0.7143,0.75,0.3333,1
+79,[79],Brush,BRUSH_RUB,청소 솔,Brush something with a cleaning brush.,,[],16,0.9375,True,0.9375,12,3,0,0.2,weak,15,0.7,0.6562,1.0,0.6,0.4545,1
+80,[80],Wrap,COVER_WRAP,붕대 롤,Wrap something with a bandage.,,[],16,0.375,False,0.625,6,0,0,0.0,weak,6,0.5,0.1875,0.5,,0.0,1
+81,[81],Wrap,COVER_WRAP,테이프 롤,Wrap something with tape.,,[],16,0.8125,True,0.8125,11,1,1,0.0833,weak,12,0.5833,0.474,0.75,1.0,0.7143,0
+82,[82],Wrap,COVER_WRAP,랩 롤,Wrap something with plastic wrap.,,[],16,0.625,True,0.625,10,0,0,0.0,weak,10,0.5,0.3125,0.0,0.25,0.2,1
+83,[83],Wrap,COVER_WRAP,포일 롤,Wrap something with aluminum foil.,알루미늄,[],16,0.75,True,0.75,7,3,2,0.3,weak,10,0.8,0.6,0.75,0.75,0.875,0
+84,[84],Wrap,COVER_WRAP,리본 롤,Wrap something with ribbon.,,[],16,0.3125,False,0.6875,5,0,0,0.0,weak,5,0.5,0.1562,0.0,,0.0,0
+85,[85],Wrap,COVER_WRAP,포장지 롤,Wrap something with wrapping paper.,,[],16,0.3125,False,0.6875,5,0,0,0.0,weak,5,0.5,0.1562,0.6667,1.0,0.25,0
+86,[86],Wrap,COVER_WRAP,탄력 밴드,Wrap something with an elastic band.,,[],16,0.6875,True,0.6875,9,1,1,0.1,weak,10,0.6,0.4125,0.7143,0.2,0.1667,0
+87,[87],Wrap,COVER_WRAP,완충재 롤,Wrap something with a roll of cushioning material.,,[],16,0.5,True,0.5,8,0,0,0.0,weak,8,0.5,0.25,0.5,0.0,0.5,1
+88,[88],Cover,COVER_WRAP,천 조각,Cover something with a piece of cloth.,,[],16,0.3125,False,0.6875,5,0,0,0.0,weak,5,0.5,0.1562,0.0,1.0,0.0,0
+89,[89],Cover,COVER_WRAP,뚜껑,Cover something with a lid.,,[],16,0.375,False,0.625,5,1,0,0.1667,weak,6,0.6667,0.25,1.0,0.6667,0.5,0
+90,[90],Cover,COVER_WRAP,포일,Cover something with foil.,,[],16,0.5,True,0.5,8,0,0,0.0,weak,8,0.5,0.25,0.25,1.0,0.75,0
+91,[91],Fire,FIRE_SHOOT,권총,Fire a handgun at something.,,[],16,0.8125,True,0.8125,0,13,0,1.0,strong,13,1.5,1.2188,,0.9091,1.0,0
+92,[92],Fire,FIRE_SHOOT,에어소프트건,Fire an airsoft gun at something.,,[],16,0.9375,True,0.9375,8,7,0,0.4667,weak,15,0.9667,0.9062,1.0,0.5,0.75,1
+93,[93],Fire,FIRE_SHOOT,장난감 권총,Fire a toy handgun at something.,,[],16,1.0,True,1.0,1,14,1,0.9333,strong,15,1.4333,1.4333,1.0,0.5333,1.0,1
+94,[94],Fire,FIRE_SHOOT,물총,Fire a water gun at something.,,[],16,0.8125,True,0.8125,7,4,2,0.3636,weak,11,0.8636,0.7017,0.3333,0.6667,0.75,0
+95,[95],Fire,FIRE_SHOOT,스테이플 건,Fire a staple gun at something.,,[],16,0.8125,True,0.8125,5,8,0,0.6154,strong,13,1.1154,0.9062,0.0,0.5385,1.0,0
+96,[96],Fire,FIRE_SHOOT,레이저 태그 건,Fire a laser tag gun at something.,,[],16,0.6875,True,0.6875,4,7,0,0.6364,strong,11,1.1364,0.7813,0.5,0.9,0.25,0
+97,"[97, 103, 107]",Pour,POUR_DISPENSE,컵,Pour something from a steel cup into or onto something.,강철,"['차가운', '뜨거운']",48,0.4375,False,0.5625,17,4,0,0.1905,weak,21,0.6905,0.3021,0.625,0.2,0.2,1
+98,"[98, 104, 108]",Pour,POUR_DISPENSE,컵,Pour something from a rubber cup into or onto something.,고무,"['차가운', '뜨거운']",48,0.5625,True,0.5625,23,2,2,0.08,weak,25,0.58,0.3262,0.2222,0.2857,0.2222,1
+99,"[99, 105, 109]",Pour,POUR_DISPENSE,컵,Pour something from a wooden cup into or onto something.,나무,"['차가운', '뜨거운']",48,0.625,True,0.625,25,2,3,0.0741,weak,27,0.5741,0.3588,0.7,0.1667,0.15,2
+100,"[100, 106, 110]",Pour,POUR_DISPENSE,컵,Pour something from a plastic cup into or onto something.,플라스틱,"['차가운', '뜨거운']",48,0.6667,True,0.6667,28,0,4,0.0,weak,28,0.5,0.3333,0.75,0.5,0.037,0
+101,[101],Pour,POUR_DISPENSE,주전자,Pour something from a kettle into or onto something.,,[],16,0.6875,True,0.6875,10,1,0,0.0909,weak,11,0.5909,0.4062,0.8571,0.6667,0.2222,0
+102,[102],Pour,POUR_DISPENSE,소스병,Pour something from a sauce bottle into or onto something.,,[],16,0.5,True,0.5,8,0,0,0.0,weak,8,0.5,0.25,0.5,,0.0,1
+111,[111],Empty,POUR_DISPENSE,미니 양동이,Empty a small bucket.,,[],16,0.6875,True,0.6875,11,0,0,0.0,weak,11,0.5,0.3438,0.25,0.25,0.2857,1
+112,[112],Dispense,POUR_DISPENSE,펌프 병,Dispense something from a pump bottle into or onto something.,,[],16,0.75,True,0.75,10,2,0,0.1667,weak,12,0.6667,0.5,0.125,0.3333,0.3333,0
+113,[113],Dispense,POUR_DISPENSE,스프레이 병,Dispense something from a spray bottle into or onto something.,,[],16,0.8125,True,0.8125,10,3,0,0.2308,weak,13,0.7308,0.5938,0.8333,1.0,0.25,0
+114,[114],Dispense,POUR_DISPENSE,주사기,Dispense something from a syringe into or onto something.,,[],16,0.75,True,0.75,9,2,1,0.1818,weak,11,0.6818,0.5114,0.75,1.0,0.125,0
+115,[115],Dispense,POUR_DISPENSE,스포이드,Dispense something from a dropper into or onto something.,,[],16,0.6875,True,0.6875,10,1,0,0.0909,weak,11,0.5909,0.4062,0.7143,,0.1429,0
+116,[116],Pull,PULL_DRAG,갈고리,Pull something with a hook.,,[],16,0.6875,True,0.6875,7,3,1,0.3,weak,10,0.8,0.55,0.8,0.375,0.8,0
+117,[117],Pull,PULL_DRAG,손잡이,Pull something with a handle.,,[],16,0.4375,False,0.5625,6,1,0,0.1429,weak,7,0.6429,0.2812,0.6667,0.0,1.0,2
+118,[118],Pull,PULL_DRAG,로프,Pull something with rope.,,[],16,0.875,True,0.875,4,8,2,0.6667,strong,12,1.1667,1.0208,0.6667,0.0,0.8571,0
+119,[119],Pull,PULL_DRAG,카라비너,Pull something with a carabiner.,,[],16,0.8125,True,0.8125,9,1,3,0.1,weak,10,0.6,0.4875,0.6667,0.2,1.0,1
+120,[120],Pull,PULL_DRAG,집게,Pull something with a pair of tongs.,,[],16,0.75,True,0.75,9,1,2,0.1,weak,10,0.6,0.45,1.0,0.5,0.1429,1
+121,[121],Pull,PULL_DRAG,흡착 손잡이,Pull something with a suction handle.,,[],16,0.6875,True,0.6875,3,6,2,0.6667,strong,9,1.1667,0.8021,0.5,0.0,1.0,0
+122,[122],Pull,PULL_DRAG,테이프,Pull something with tape.,,[],16,0.6875,True,0.6875,9,2,0,0.1818,weak,11,0.6818,0.4687,0.625,1.0,0.6,1
+123,[123],Pull,PULL_DRAG,밴드,Pull something with a rubber band.,고무,[],16,0.9375,True,0.9375,7,4,4,0.3636,weak,11,0.8636,0.8097,0.5714,0.2,0.2,0
+124,[124],Throw,THROW,볼펜,Throw an object that can be held in one hand.,,[],16,0.25,False,0.75,2,1,1,0.3333,weak,3,0.8333,0.2083,0.0,1.0,1.0,1
+125,[125],Throw,THROW,마라카스,Throw maracas.,,[],16,0.8125,True,0.8125,9,2,2,0.1818,weak,11,0.6818,0.554,0.625,0.5,0.4286,0
+126,[126],Throw,THROW,종,Throw a bell.,,[],16,0.5625,True,0.5625,6,1,2,0.1429,weak,7,0.6429,0.3616,1.0,0.7143,0.5,0
+127,[127],Throw,THROW,공,Throw a steel object that can be held in one hand.,강철,[],16,0.5,True,0.5,4,4,0,0.5,weak,8,1.0,0.5,0.0,0.2,0.6667,0
+128,[128],Throw,THROW,공,Throw a rubber object that can be held in one hand.,고무,[],16,0.625,True,0.625,3,5,2,0.625,strong,8,1.125,0.7031,0.0,0.2,0.5,1
+129,[129],Throw,THROW,공,Throw a wooden object that can be held in one hand.,나무,[],16,0.3125,False,0.6875,4,1,0,0.2,weak,5,0.7,0.2188,0.0,0.5,1.0,1
+130,[130],Throw,THROW,공,Throw a plastic object that can be held in one hand.,플라스틱,[],16,0.25,False,0.75,3,0,1,0.0,weak,3,0.5,0.125,1.0,0.0,1.0,1
+131,"[131, 132]",Throw,THROW,컵,Throw a cup.,,"['차가운', '뜨거운']",32,0.375,False,0.625,5,4,3,0.4444,weak,9,0.9444,0.3542,1.0,0.4444,1.0,1
+133,[133],Burn,HEAT_BURN,라이터,Burn something with a lighter.,,[],16,0.4375,False,0.5625,7,0,0,0.0,weak,7,0.5,0.2188,0.5,1.0,0.4,0
+134,[134],Burn,HEAT_BURN,성냥,Burn something with a match.,,[],16,0.5625,True,0.5625,9,0,0,0.0,weak,9,0.5,0.2812,0.6667,0.6,0.5,0
+135,[135],Burn,HEAT_BURN,점화기,Burn something with an igniter.,,[],16,0.625,True,0.625,6,4,0,0.4,weak,10,0.9,0.5625,1.0,0.6667,0.6667,0
+136,[136],Place down,PLACE,볼펜,Place an object that can be held in one hand down.,,[],16,0.4375,False,0.5625,3,2,2,0.4,weak,5,0.9,0.3937,,0.3333,0.5,1
+137,[137],Place down,PLACE,마라카스,Place maracas down.,,[],16,0.625,True,0.625,8,2,0,0.2,weak,10,0.7,0.4375,0.5,0.6667,0.75,1
+138,[138],Place down,PLACE,종,Place a bell down.,,[],16,0.6875,True,0.6875,7,4,0,0.3636,weak,11,0.8636,0.5938,0.5,0.5556,0.5,0
+139,[139],Place down,PLACE,막대,Place a steel object that can be held in one hand down.,강철,[],16,0.375,False,0.625,5,1,0,0.1667,weak,6,0.6667,0.25,,0.5,,2
+140,[140],Place down,PLACE,막대,Place a rubber object that can be held in one hand down.,고무,[],16,0.4375,False,0.5625,6,0,1,0.0,weak,6,0.5,0.2188,,0.0,0.0,0
+141,[141],Place down,PLACE,막대,Place a wooden object that can be held in one hand down.,나무,[],16,0.5,True,0.5,5,1,2,0.1667,weak,6,0.6667,0.3333,,0.1429,0.3333,0
+142,[142],Place down,PLACE,막대,Place a plastic object that can be held in one hand down.,플라스틱,[],16,0.4375,False,0.5625,7,0,0,0.0,weak,7,0.5,0.2188,0.0,0.2,0.0,1
+143,"[143, 144]",Place down,PLACE,컵,Place a cup down.,,"['차가운', '뜨거운']",32,0.4688,False,0.5312,14,1,0,0.0667,weak,15,0.5667,0.2656,1.0,0.375,0.3333,2
+145,"[145, 149]",Place down,PLACE,컵,Set a steel cup down.,강철,"['차가운', '뜨거운']",32,0.5938,True,0.5938,13,6,0,0.3158,weak,19,0.8158,0.4844,0.3333,0.375,0.5,1
+146,"[146, 150]",Place down,PLACE,컵,Set a rubber cup down.,고무,"['차가운', '뜨거운']",32,0.5938,True,0.5938,15,1,3,0.0625,weak,16,0.5625,0.334,0.0,0.1765,0.25,0
+147,"[147, 151]",Place down,PLACE,컵,Set a wooden cup down.,나무,"['차가운', '뜨거운']",32,0.4375,False,0.5625,10,1,3,0.0909,weak,11,0.5909,0.2585,0.0,0.1818,0.4,0
+148,"[148, 152]",Place down,PLACE,컵,Set a plastic cup down.,플라스틱,"['차가운', '뜨거운']",32,0.4375,False,0.5625,14,0,0,0.0,weak,14,0.5,0.2188,0.5,0.2,0.6,1
+153,[153],Rotate,ROTATE_FLIP,병,Rotate a pen.,,[],16,0.375,False,0.625,6,0,0,0.0,weak,6,0.5,0.1875,0.6667,1.0,0.0,0
+154,[154],Rotate,ROTATE_FLIP,손잡이,Rotate a handle.,,[],16,0.8125,True,0.8125,8,2,3,0.2,weak,10,0.7,0.5687,0.6667,0.5,0.375,1
+155,[155],Rotate,ROTATE_FLIP,열쇠,Rotate a key.,,[],16,0.8125,True,0.8125,12,1,0,0.0769,weak,13,0.5769,0.4687,1.0,0.3,1.0,0
+156,[156],Rotate,ROTATE_FLIP,드라이버,Rotate a screwdriver.,,[],16,0.8125,True,0.8125,9,1,3,0.1,weak,10,0.6,0.4875,0.6667,0.4286,0.5455,0
+157,[157],Rotate,ROTATE_FLIP,팽이,Rotate a spinning top.,,[],16,0.75,True,0.75,9,3,0,0.25,weak,12,0.75,0.5625,0.8333,0.8571,0.6667,2
+158,[158],Rotate,ROTATE_FLIP,봉,Rotate a steel bar.,강철,[],16,0.5625,True,0.5625,4,4,1,0.5,weak,8,1.0,0.5625,0.2,0.1429,1.0,0
+159,[159],Rotate,ROTATE_FLIP,봉,Rotate a rubber bar.,고무,[],16,0.8125,True,0.8125,11,2,0,0.1538,weak,13,0.6538,0.5312,0.3333,0.25,0.4444,0
+160,[160],Rotate,ROTATE_FLIP,봉,Rotate a wooden bar.,나무,[],16,0.8125,True,0.8125,12,0,1,0.0,weak,12,0.5,0.4062,0.4286,0.2857,0.6667,0
+161,[161],Rotate,ROTATE_FLIP,봉,Rotate a plastic bar.,플라스틱,[],16,0.6875,True,0.6875,9,0,2,0.0,weak,9,0.5,0.3438,0.6667,0.2,0.1111,1
+162,[162],Roll,ROTATE_FLIP,공,Roll a steel ball.,강철,[],16,0.6875,True,0.6875,6,5,0,0.4545,weak,11,0.9545,0.6562,1.0,0.0,0.5,1
+163,[163],Roll,ROTATE_FLIP,공,Roll a rubber ball.,고무,[],16,0.75,True,0.75,10,0,2,0.0,weak,10,0.5,0.375,0.75,0.0,0.0909,0
+164,[164],Roll,ROTATE_FLIP,공,Roll a wooden ball.,나무,[],16,0.5625,True,0.5625,8,1,0,0.1111,weak,9,0.6111,0.3438,0.5,0.0,0.125,0
+165,[165],Roll,ROTATE_FLIP,공,Roll a plastic ball.,플라스틱,[],16,0.625,True,0.625,9,0,1,0.0,weak,9,0.5,0.3125,1.0,0.5,0.0,0
+166,[166],Shake,SHAKE,쉐이커,Shake a shaker.,,[],16,0.8125,True,0.8125,5,7,1,0.5833,strong,12,1.0833,0.8802,0.8333,0.25,0.7,0
+167,[167],Shake,SHAKE,방울,Shake a jingle bell.,,[],16,0.9375,True,0.9375,9,5,1,0.3571,weak,14,0.8571,0.8036,0.625,0.8333,0.375,0
+168,[168],Shake,SHAKE,스프레이 캔,Shake an aerosol can.,,[],16,0.875,True,0.875,10,3,1,0.2308,weak,13,0.7308,0.6394,0.625,0.5714,0.6667,0
+169,[169],Shake,SHAKE,주사위 컵,Shake a dice cup.,,[],16,0.875,True,0.875,7,5,2,0.4167,weak,12,0.9167,0.8021,0.8182,0.5,0.75,0
+170,[170],Shake,SHAKE,모래시계,Shake a hourglass.,,[],16,0.875,True,0.875,11,2,1,0.1538,weak,13,0.6538,0.5721,0.8,0.6667,0.5,0
+171,[171],Shake,SHAKE,병,Shake a steel bottle.,강철,[],16,0.75,True,0.75,4,6,2,0.6,strong,10,1.1,0.825,0.4286,0.0,0.9,0
+172,[172],Shake,SHAKE,병,Shake a rubber bottle.,고무,[],16,0.5,True,0.5,7,1,0,0.125,weak,8,0.625,0.3125,0.0,0.0,0.0,2
+173,[173],Shake,SHAKE,병,Shake a wooden bottle.,나무,[],16,0.875,True,0.875,9,2,3,0.1818,weak,11,0.6818,0.5966,0.1667,0.1,0.6,0
+174,[174],Shake,SHAKE,병,Shake a plastic bottle.,플라스틱,[],16,0.6875,True,0.6875,9,2,0,0.1818,weak,11,0.6818,0.4687,0.25,0.0,0.4,1
+175,"[175, 176]",Shake,SHAKE,병,Shake a bottle.,,"['차가운', '뜨거운']",32,0.7188,True,0.7188,13,6,4,0.3158,weak,19,0.8158,0.5863,0.1667,0.2308,0.625,0
+177,[177],Extend,STRETCH,줄자,Extend a tape measure.,,[],16,0.6875,True,0.6875,10,1,0,0.0909,weak,11,0.5909,0.4062,0.5,0.4286,0.0,1
+178,[178],Extend,STRETCH,텔레스코픽 포인터,Extend a telescopic pointer.,,[],16,0.6875,True,0.6875,9,2,0,0.1818,weak,11,0.6818,0.4687,0.4,1.0,0.25,2
+179,[179],File / abrade,ABRADE_SCRAPE,줄,File or abrade something with a file.,,[],16,0.875,True,0.875,4,8,2,0.6667,strong,12,1.1667,1.0208,1.0,0.75,0.8182,0
+180,[180],File / abrade,ABRADE_SCRAPE,목공용 줄,File or abrade something with a woodworking file.,,[],16,1.0,True,1.0,3,11,2,0.7857,strong,14,1.2857,1.2857,0.7273,0.7143,1.0,0
+181,[181],File / abrade,ABRADE_SCRAPE,줄,File or abrade something with a diamond file.,다이아몬드,[],16,0.9375,True,0.9375,3,11,1,0.7857,strong,14,1.2857,1.2054,0.9091,0.8,1.0,0
+182,[182],File / abrade,ABRADE_SCRAPE,연마 스틱,File or abrade something with an abrasive stick.,,[],16,0.8125,True,0.8125,6,7,0,0.5385,strong,13,1.0385,0.8438,0.8889,0.8571,0.9,0
+183,[183],File / abrade,ABRADE_SCRAPE,사포 블록,File or abrade something with a sanding block.,,[],16,0.9375,True,0.9375,6,9,0,0.6,strong,15,1.1,1.0312,0.7778,0.8889,1.0,0
+184,[184],Scrape,ABRADE_SCRAPE,스크레이퍼,Scrape something with a scraper.,,[],16,0.875,True,0.875,3,7,4,0.7,strong,10,1.2,1.05,0.6667,0.5556,0.8333,0
+185,[185],Scrape,ABRADE_SCRAPE,송곳,Scrape something with an awl.,,[],16,1.0,True,1.0,2,11,3,0.8462,strong,13,1.3462,1.3462,0.8,0.9286,0.875,0
+186,[186],Scrape,ABRADE_SCRAPE,커터칼,Scrape something with an utility knife.,,[],16,0.9375,True,0.9375,11,3,1,0.2143,weak,14,0.7143,0.6696,1.0,0.9,0.8889,0
+187,[187],Scrape,ABRADE_SCRAPE,브러시,Scrape something with a wire brush.,철사,[],16,0.875,True,0.875,4,10,0,0.7143,strong,14,1.2143,1.0625,1.0,0.8182,1.0,0
+188,[188],Turn on,ACTIVATE,손전등,Turn on a flashlight.,,[],16,0.25,False,0.75,3,1,0,0.25,weak,4,0.75,0.1875,,0.25,0.0,0
+189,[189],Turn on,ACTIVATE,휴대용 선풍기,Turn on a portable fan.,,[],16,0.75,True,0.75,9,1,2,0.1,weak,10,0.6,0.45,0.6,0.5,0.1,0
+190,[190],Turn on,ACTIVATE,전동 칫솔,Turn on an electric toothbrush.,,[],16,1.0,True,1.0,7,7,2,0.5,weak,14,1.0,1.0,1.0,0.7778,0.0833,0
+191,[191],Turn on,ACTIVATE,전기 면도기,Turn on an electric shaver.,,[],16,0.875,True,0.875,7,6,1,0.4615,weak,13,0.9615,0.8413,1.0,0.4545,0.5,0
+192,[192],Turn on,ACTIVATE,전자 라이터,Turn on a lighter.,,[],16,0.375,False,0.625,6,0,0,0.0,weak,6,0.5,0.1875,1.0,0.8,,0
+193,[193],Turn on,ACTIVATE,미니 드릴,Turn on a mini drill.,,[],16,0.9375,True,0.9375,3,11,1,0.7857,strong,14,1.2857,1.2054,0.9091,0.8571,0.6667,0
+194,[194],Activate,ACTIVATE,미니 믹서,Activate a mini mixer.,,[],16,1.0,True,1.0,6,7,3,0.5385,strong,13,1.0385,1.0385,0.8889,0.5714,0.8,0
+195,[195],Activate,ACTIVATE,글루건,Activate a hot glue gun.,,[],16,0.625,True,0.625,10,0,0,0.0,weak,10,0.5,0.3125,1.0,0.0,0.0,2
+196,[196],Activate,ACTIVATE,휴대용 진공청소기,Activate a handheld vacuum cleaner.,,[],16,0.875,True,0.875,6,6,2,0.5,weak,12,1.0,0.875,0.7778,0.7,0.3846,0
+197,[197],Activate,ACTIVATE,미니 펌프,Activate a mini pump.,,[],16,0.75,True,0.75,6,3,3,0.3333,weak,9,0.8333,0.625,0.6,0.0,0.6,1
+198,[198],Activate,ACTIVATE,휴대용 스피커,Activate a portable speaker.,,[],16,0.5625,True,0.5625,7,1,1,0.125,weak,8,0.625,0.3516,0.6667,0.1429,0.6667,0
+199,[199],Activate,ACTIVATE,전동 마사지기,Activate an electric massager.,,[],16,1.0,True,1.0,3,9,4,0.75,strong,12,1.25,1.25,0.9,0.1111,0.3077,0
+200,[200],Dig,DIG,모종삽,Dig something with a hand trowel.,,[],16,0.6875,True,0.6875,7,3,1,0.3,weak,10,0.8,0.55,0.0,0.0,1.0,0
+201,[201],Dig,DIG,원예용 포크,Dig something with a garden fork.,,[],16,0.75,True,0.75,6,3,3,0.3333,weak,9,0.8333,0.625,0.1111,0.1667,0.75,1
+202,[202],Dig,DIG,스쿱,Dig something with a scoop.,,[],16,0.5,True,0.5,7,1,0,0.125,weak,8,0.625,0.3125,0.0,0.0,0.0,1
+203,[203],Eat,EAT_DRINK,숟가락,Eat something with a steel spoon.,강철,[],16,0.375,False,0.625,6,0,0,0.0,weak,6,0.5,0.1875,,0.25,0.0,1
+204,[204],Eat,EAT_DRINK,숟가락,Eat something with a rubber spoon.,고무,[],16,0.375,False,0.625,5,0,1,0.0,weak,5,0.5,0.1875,,0.5,0.0,3
+205,[205],Eat,EAT_DRINK,숟가락,Eat something with a wooden spoon.,나무,[],16,0.3125,False,0.6875,4,0,1,0.0,weak,4,0.5,0.1562,0.0,0.0,0.3333,0
+206,[206],Eat,EAT_DRINK,숟가락,Eat something with a plastic spoon.,플라스틱,[],16,0.375,False,0.625,4,0,2,0.0,weak,4,0.5,0.1875,0.0,0.0,0.0,1
+207,[207],Eat,EAT_DRINK,포크,Eat something with a steel fork.,강철,[],16,0.3125,False,0.6875,5,0,0,0.0,weak,5,0.5,0.1562,,0.75,,1
+208,[208],Eat,EAT_DRINK,포크,Eat something with a rubber fork.,고무,[],16,0.4375,False,0.5625,7,0,0,0.0,weak,7,0.5,0.2188,0.0,0.0,0.0,1
+209,[209],Eat,EAT_DRINK,포크,Eat something with a wooden fork.,나무,[],16,0.3125,False,0.6875,5,0,0,0.0,weak,5,0.5,0.1562,0.0,0.0,0.5,2
+210,[210],Eat,EAT_DRINK,포크,Eat something with a plastic fork.,플라스틱,[],16,0.3125,False,0.6875,3,0,2,0.0,weak,3,0.5,0.1562,0.0,,0.5,1
+211,[211],Eat,EAT_DRINK,젓가락,Eat something with a pair of steel chopsticks.,강철,[],16,0.4375,False,0.5625,5,1,1,0.1667,weak,6,0.6667,0.2917,0.0,0.0,0.4,0
+212,[212],Eat,EAT_DRINK,젓가락,Eat something with a pair of rubber chopsticks.,고무,[],16,0.5,True,0.5,8,0,0,0.0,weak,8,0.5,0.25,0.0,0.2,0.25,2
+213,[213],Eat,EAT_DRINK,젓가락,Eat something with a pair of wooden chopsticks.,나무,[],16,0.4375,False,0.5625,7,0,0,0.0,weak,7,0.5,0.2188,0.0,0.4,1.0,1
+214,[214],Eat,EAT_DRINK,젓가락,Eat something with a pair of plastic chopsticks.,플라스틱,[],16,0.4375,False,0.5625,6,0,1,0.0,weak,6,0.5,0.2188,0.0,0.5,0.5,3
+215,[215],Eat,EAT_DRINK,집게,Eat something with a pair of steel tongs.,강철,[],16,0.5,True,0.5,7,0,1,0.0,weak,7,0.5,0.25,0.5,0.5,0.5,1
+216,[216],Eat,EAT_DRINK,집게,Eat something with a pair of rubber tongs.,고무,[],16,0.5,True,0.5,7,1,0,0.125,weak,8,0.625,0.3125,0.0,0.0,0.2,0
+217,[217],Eat,EAT_DRINK,집게,Eat something with a pair of wooden tongs.,나무,[],16,0.5625,True,0.5625,7,2,0,0.2222,weak,9,0.7222,0.4062,0.0,0.2857,1.0,2
+218,[218],Eat,EAT_DRINK,집게,Eat something with a pair of plastic tongs.,플라스틱,[],16,0.5,True,0.5,8,0,0,0.0,weak,8,0.5,0.25,0.25,0.5,0.0,1
+219,[219],Eat,EAT_DRINK,꼬치,Eat something with a steel skewer.,강철,[],16,0.375,False,0.625,6,0,0,0.0,weak,6,0.5,0.1875,0.0,0.0,1.0,3
+220,[220],Eat,EAT_DRINK,꼬치,Eat something with a rubber skewer.,고무,[],16,0.25,False,0.75,2,0,2,0.0,weak,2,0.5,0.125,0.0,0.0,0.5,1
+221,[221],Eat,EAT_DRINK,꼬치,Eat something with a wooden skewer.,나무,[],16,0.4375,False,0.5625,6,1,0,0.1429,weak,7,0.6429,0.2812,0.0,0.25,0.5,1
+222,[222],Eat,EAT_DRINK,꼬치,Eat something with a plastic skewer.,플라스틱,[],16,0.4375,False,0.5625,6,0,1,0.0,weak,6,0.5,0.2188,,0.5,0.0,2
+223,[223],Eat,EAT_DRINK,작은 국자,Eat something with a steel small ladle.,강철,[],16,0.5,True,0.5,7,1,0,0.125,weak,8,0.625,0.3125,0.5,0.6667,0.3333,2
+224,[224],Eat,EAT_DRINK,작은 국자,Eat something with a rubber small ladle.,고무,[],16,0.5,True,0.5,6,0,2,0.0,weak,6,0.5,0.25,0.0,0.0,0.4,2
+225,[225],Eat,EAT_DRINK,작은 국자,Eat something with a wooden small ladle.,나무,[],16,0.25,False,0.75,3,0,1,0.0,weak,3,0.5,0.125,,0.0,0.3333,1
+226,[226],Eat,EAT_DRINK,작은 국자,Eat something with a plastic small ladle.,플라스틱,[],16,0.5,True,0.5,7,0,1,0.0,weak,7,0.5,0.25,0.3333,0.2,0.0,0
+227,"[227, 238, 242]",Drink,EAT_DRINK,컵,Drink something from a steel cup.,강철,"['차가운', '뜨거운']",48,0.4375,False,0.5625,20,1,0,0.0476,weak,21,0.5476,0.2396,0.1818,0.3846,0.3333,2
+228,"[228, 239, 243]",Drink,EAT_DRINK,컵,Drink something from a rubber cup.,고무,"['차가운', '뜨거운']",48,0.4792,False,0.5208,21,0,2,0.0,weak,21,0.5,0.2396,0.0,0.1111,0.0,4
+229,"[229, 240, 244]",Drink,EAT_DRINK,컵,Drink something from a wooden cup.,나무,"['차가운', '뜨거운']",48,0.3542,False,0.6458,13,0,4,0.0,weak,13,0.5,0.1771,0.6,0.0,0.0769,2
+230,"[230, 241, 245]",Drink,EAT_DRINK,컵,Drink something from a plastic cup.,플라스틱,"['차가운', '뜨거운']",48,0.375,False,0.625,16,0,2,0.0,weak,16,0.5,0.1875,0.7,0.25,0.0667,0
+231,"[231, 246, 250]",Drink through,EAT_DRINK,빨대,Drink something through a steel straw.,강철,"['차가운', '뜨거운']",48,0.5208,True,0.5208,22,1,2,0.0435,weak,23,0.5435,0.2831,0.8333,0.5714,0.1,0
+232,"[232, 247, 251]",Drink through,EAT_DRINK,빨대,Drink something through a rubber straw.,고무,"['차가운', '뜨거운']",48,0.4792,False,0.5208,23,0,0,0.0,weak,23,0.5,0.2396,0.5455,0.1111,0.25,1
+233,"[233, 248, 252]",Drink through,EAT_DRINK,빨대,Drink something through a wooden straw.,나무,"['차가운', '뜨거운']",48,0.5,True,0.5,22,1,1,0.0435,weak,23,0.5435,0.2717,0.4615,0.4,0.0769,1
+234,"[234, 249, 253]",Drink through,EAT_DRINK,빨대,Drink something through a plastic straw.,플라스틱,"['차가운', '뜨거운']",48,0.5417,True,0.5417,26,0,0,0.0,weak,26,0.5,0.2708,0.3333,0.8571,0.1111,3
+235,[235],Drink,EAT_DRINK,캔,Drink something from a can.,,[],16,0.4375,False,0.5625,5,0,2,0.0,weak,5,0.5,0.2188,0.75,0.5,0.4,1
+236,[236],Drink,EAT_DRINK,텀블러,Drink something from a tumbler.,,[],16,0.6875,True,0.6875,9,1,1,0.1,weak,10,0.6,0.4125,0.5,0.4,0.1,0
+237,[237],Drink,EAT_DRINK,스포츠 물병,Drink something from a sports bottle.,,[],16,0.375,False,0.625,5,0,1,0.0,weak,5,0.5,0.1875,0.0,0.0,0.5,2
+254,[254],Extract,EXTRACT_REMOVE,핀셋,Pull something out with a pair of tweezers.,,[],16,0.625,True,0.625,9,1,0,0.1,weak,10,0.6,0.375,,0.8889,1.0,1
+255,[255],Extract,EXTRACT_REMOVE,펜치,Pull something out with a pair of pliers.,,[],16,0.8125,True,0.8125,5,8,0,0.6154,strong,13,1.1154,0.9062,0.3333,0.1,1.0,0
+256,[256],Extract,EXTRACT_REMOVE,코르크스크루,Pull something out with a corkscrew.,,[],16,0.75,True,0.75,5,7,0,0.5833,strong,12,1.0833,0.8125,0.5,0.0,0.5,0
+257,[257],Extract,EXTRACT_REMOVE,못뽑이,Pull something out with a nail puller.,,[],16,0.75,True,0.75,6,6,0,0.5,weak,12,1.0,0.75,0.0,0.2727,1.0,0
+258,[258],Extract,EXTRACT_REMOVE,집게,Pull something out with a pair of tongs.,,[],16,0.6875,True,0.6875,6,4,1,0.4,weak,10,0.9,0.6188,0.0,0.375,0.6667,0
+259,[259],Extract,EXTRACT_REMOVE,갈고리,Pull something out with a hook.,,[],16,0.6875,True,0.6875,5,5,1,0.5,weak,10,1.0,0.6875,1.0,0.7778,0.5714,0
+260,[260],Extract,EXTRACT_REMOVE,스테이플 제거기,Pull something out with a staple remover.,,[],16,0.6875,True,0.6875,5,6,0,0.5455,strong,11,1.0455,0.7188,0.0,0.5,1.0,0
+261,[261],Extract,EXTRACT_REMOVE,핀 제거기,Pull something out with a pin remover.,,[],16,0.5,True,0.5,3,3,2,0.5,weak,6,1.0,0.5,0.3333,0.5,0.6667,0
+262,[262],Insert,INSERT,열쇠,Insert a key into a keyhole.,,[],16,0.5625,True,0.5625,6,3,0,0.3333,weak,9,0.8333,0.4688,1.0,0.6667,1.0,1
+263,[263],Insert,INSERT,USB 메모리,Insert a USB flash drive into a computer USB port.,,[],16,0.625,True,0.625,7,3,0,0.3,weak,10,0.8,0.5,0.0,0.4286,0.5,0
+264,[264],Insert,INSERT,플러그,Insert a plug into something.,,[],16,0.5625,True,0.5625,6,2,1,0.25,weak,8,0.75,0.4219,0.0,0.3333,0.8,0
+265,[265],Insert,INSERT,주사바늘,Insert a needle into something.,,[],16,0.8125,True,0.8125,13,0,0,0.0,weak,13,0.5,0.4062,1.0,0.25,0.1429,1
+266,[266],Insert,INSERT,나사,Insert a screw into something.,,[],16,0.8125,True,0.8125,9,4,0,0.3077,weak,13,0.8077,0.6562,1.0,0.5,0.2222,0
+267,[267],Fit,INSERT,클립,Fit a clip into something.,,[],16,0.5,True,0.5,8,0,0,0.0,weak,8,0.5,0.25,0.5,0.6,0.5,1
+268,[268],Fit,INSERT,마개,Fit a stopper into something.,,[],16,0.875,True,0.875,10,4,0,0.2857,weak,14,0.7857,0.6875,1.0,0.0,0.3333,0
+269,[269],Load / fill,LOAD_FILL,스쿱,Put something in with a scoop.,,[],16,0.5,True,0.5,7,0,1,0.0,weak,7,0.5,0.25,0.0,0.0,0.3333,1
+270,[270],Load / fill,LOAD_FILL,깔때기,Put something in with a funnel.,,[],16,0.625,True,0.625,8,0,2,0.0,weak,8,0.5,0.3125,1.0,0.5,0.25,0
+271,[271],Load / fill,LOAD_FILL,계량컵,Put something in with a measuring cup.,,[],16,0.5625,True,0.5625,8,0,1,0.0,weak,8,0.5,0.2812,0.75,1.0,0.0,0
+272,[272],Load / fill,LOAD_FILL,주사기,Put something in with a syringe.,,[],16,0.5,True,0.5,6,1,1,0.1429,weak,7,0.6429,0.3214,1.0,1.0,0.2,1
+273,[273],Load / fill,LOAD_FILL,집게,Put something in with a pair of tongs.,,[],16,0.5625,True,0.5625,8,1,0,0.1111,weak,9,0.6111,0.3438,0.2,0.4,1.0,1
+274,"[274, 290, 294]",Mix,MIX,숟가락,Mix something with a steel spoon.,강철,"['차가운', '뜨거운']",48,0.8542,True,0.8542,29,7,5,0.1944,weak,36,0.6944,0.5932,0.5,0.35,0.5556,2
+275,"[275, 291, 295]",Mix,MIX,숟가락,Mix something with a rubber spoon.,고무,"['차가운', '뜨거운']",48,0.75,True,0.75,28,1,7,0.0345,weak,29,0.5345,0.4009,0.4118,0.0769,0.2069,2
+276,"[276, 292, 296]",Mix,MIX,숟가락,Mix something with a wooden spoon.,나무,"['차가운', '뜨거운']",48,0.7083,True,0.7083,29,3,2,0.0938,weak,32,0.5938,0.4206,0.4737,0.2143,0.4091,2
+277,"[277, 293, 297]",Mix,MIX,숟가락,Mix something with a plastic spoon.,플라스틱,"['차가운', '뜨거운']",48,0.75,True,0.75,32,3,1,0.0857,weak,35,0.5857,0.4393,0.2353,0.2105,0.75,4
+278,[278],Mix,MIX,포크,Mix something with a steel fork.,강철,[],16,0.8125,True,0.8125,10,2,1,0.1667,weak,12,0.6667,0.5417,0.1818,0.8,0.7,0
+279,[279],Mix,MIX,포크,Mix something with a rubber fork.,고무,[],16,0.8125,True,0.8125,12,0,1,0.0,weak,12,0.5,0.4062,0.5,0.3333,0.5,1
+280,[280],Mix,MIX,포크,Mix something with a wooden fork.,나무,[],16,0.875,True,0.875,12,0,2,0.0,weak,12,0.5,0.4375,0.1429,0.1667,0.3636,1
+281,[281],Mix,MIX,포크,Mix something with a plastic fork.,플라스틱,[],16,0.75,True,0.75,10,1,1,0.0909,weak,11,0.5909,0.4432,0.625,0.5,0.25,0
+282,"[282, 298, 302]",Mix,MIX,주걱,Mix something with a steel spatula.,강철,"['차가운', '뜨거운']",48,0.7708,True,0.7708,23,12,2,0.3429,weak,35,0.8429,0.6497,0.3333,0.2273,0.8636,4
+283,"[283, 299, 303]",Mix,MIX,주걱,Mix something with a rubber spatula.,고무,"['차가운', '뜨거운']",48,0.8333,True,0.8333,32,4,4,0.1111,weak,36,0.6111,0.5093,0.1,0.1111,0.1818,1
+284,"[284, 300, 304]",Mix,MIX,주걱,Mix something with a wooden spatula.,나무,"['차가운', '뜨거운']",48,0.8125,True,0.8125,32,1,6,0.0303,weak,33,0.5303,0.4309,0.1667,0.0,0.4,3
+285,"[285, 301, 305]",Mix,MIX,주걱,Mix something with a plastic spatula.,플라스틱,"['차가운', '뜨거운']",48,0.7708,True,0.7708,29,1,7,0.0333,weak,30,0.5333,0.4111,0.4118,0.1111,0.28,3
+286,[286],Mix,MIX,거품기,Mix something with a steel whisk.,강철,[],16,0.875,True,0.875,4,8,2,0.6667,strong,12,1.1667,1.0208,0.9,0.5455,0.4444,1
+287,[287],Mix,MIX,거품기,Mix something with a rubber whisk.,고무,[],16,0.9375,True,0.9375,9,6,0,0.4,weak,15,0.9,0.8438,0.8182,0.5,0.75,1
+288,[288],Mix,MIX,거품기,Mix something with a wooden whisk.,나무,[],16,0.9375,True,0.9375,10,2,3,0.1667,weak,12,0.6667,0.625,0.6,0.375,0.4444,0
+289,[289],Mix,MIX,거품기,Mix something with a plastic whisk.,플라스틱,[],16,0.9375,True,0.9375,9,6,0,0.4,weak,15,0.9,0.8438,0.8571,0.5455,0.625,1
+306,[306],Open with tool,OPEN,병따개,Open something with a bottle opener.,,[],16,0.6875,True,0.6875,3,8,0,0.7273,strong,11,1.2273,0.8438,0.0,0.5,1.0,1
+307,[307],Open with tool,OPEN,캔따개,Open something with a can opener.,,[],16,0.75,True,0.75,9,3,0,0.25,weak,12,0.75,0.5625,1.0,0.5556,0.75,1
+308,[308],Open with tool,OPEN,코르크스크루,Open something with a corkscrew.,,[],16,0.75,True,0.75,2,9,1,0.8182,strong,11,1.3182,0.9886,0.5,0.1111,0.8333,0
+309,[309],Open with tool,OPEN,열쇠,Open something with a key.,,[],16,0.75,True,0.75,11,0,1,0.0,weak,11,0.5,0.375,0.3333,0.625,0.7143,1
+310,[310],Open with tool,OPEN,지퍼 손잡이,Open something with a zipper pull.,,[],16,1.0,True,1.0,14,2,0,0.125,weak,16,0.625,0.625,0.7143,0.6364,0.5714,0
+311,[311],Open with tool,OPEN,흡착 손잡이,Open something with a suction handle.,,[],16,0.5625,True,0.5625,2,6,1,0.75,strong,8,1.25,0.7031,0.0,0.1111,0.5,0
+312,[312],Unfold,OPEN,접이식 부채,Unfold or open a folding fan.,,[],16,0.75,True,0.75,11,1,0,0.0833,weak,12,0.5833,0.4375,0.8,0.8,0.0,1
+313,[313],Unfold,OPEN,접이식 자,Unfold or open a folding ruler.,,[],16,0.625,True,0.625,9,1,0,0.1,weak,10,0.6,0.375,0.0,0.6,1.0,0
+314,[314],Unfold,OPEN,지도,Unfold or open a map.,,[],16,0.5625,True,0.5625,9,0,0,0.0,weak,9,0.5,0.2812,1.0,1.0,0.2,0
+315,[315],Unfold,OPEN,우산,Unfold or open an umbrella.,,[],16,0.8125,True,0.8125,7,4,2,0.3636,weak,11,0.8636,0.7017,0.0,0.1111,0.75,1
+316,[316],Erase,REMOVE,지우개,Erase something with an eraser.,,[],16,0.9375,True,0.9375,10,4,1,0.2857,weak,14,0.7857,0.7366,0.625,0.0909,0.4615,0
+317,[317],Remove,REMOVE,핀셋,Remove something with a pair of tweezers.,,[],16,0.5,True,0.5,7,0,1,0.0,weak,7,0.5,0.25,1.0,0.5,0.0,1
+318,[318],Remove,REMOVE,테이프 클리너,Remove something with an adhesive lint cleaner.,,[],16,0.875,True,0.875,13,1,0,0.0714,weak,14,0.5714,0.5,0.6,1.0,0.3077,0
+319,[319],Remove,REMOVE,보풀 제거기,Remove something with a lint remover.,,[],16,1.0,True,1.0,11,5,0,0.3125,weak,16,0.8125,0.8125,1.0,0.8571,0.7143,0
+320,[320],Aim,AIM,권총,Aim a handgun at something.,,[],16,0.125,False,0.875,1,1,0,0.5,weak,2,1.0,0.125,1.0,0.0,,0
+321,[321],Aim,AIM,에어소프트건,Aim an airsoft gun at something.,,[],16,0.4375,False,0.5625,5,2,0,0.2857,weak,7,0.7857,0.3438,1.0,0.6667,0.6,0
+322,[322],Aim,AIM,레이저 포인터,Aim a laser pointer at something.,,[],16,0.25,False,0.75,4,0,0,0.0,weak,4,0.5,0.125,1.0,,1.0,2
+323,[323],Aim,AIM,스테이플 건,Aim a staple gun at something.,,[],16,0.4375,False,0.5625,4,3,0,0.4286,weak,7,0.9286,0.4062,1.0,0.5,1.0,1
+324,[324],Detach,DETACH_REMOVE,스테이플 제거기,Detach a staple with a staple remover.,,[],16,0.5625,True,0.5625,7,2,0,0.2222,weak,9,0.7222,0.4062,0.0,0.8333,1.0,0
+325,[325],Detach,DETACH_REMOVE,후크,Detach something with a hook.,,[],16,0.75,True,0.75,9,2,1,0.1818,weak,11,0.6818,0.5114,0.0,0.2222,1.0,0
+326,[326],Sow,PLANT,씨앗 디스펜서,Sow seeds onto something with a seed dispenser.,,[],16,0.6875,True,0.6875,8,1,2,0.1111,weak,9,0.6111,0.4201,0.5,0.5714,0.1667,0
+327,[327],Sow,PLANT,스쿱,Sow seeds onto something with a scoop.,,[],16,0.625,True,0.625,9,1,0,0.1,weak,10,0.6,0.375,1.0,0.6667,0.5,2
+328,[328],Sow,PLANT,드로퍼 병,Sow seeds onto something with a dropper bottle.,,[],16,0.5,True,0.5,8,0,0,0.0,weak,8,0.5,0.25,0.0,0.5,0.0,0
+329,[329],Push,PUSH,막대,Push something with a steel rod.,강철,[],16,0.6875,True,0.6875,5,4,2,0.4444,weak,9,0.9444,0.6493,0.0,0.1667,0.6,2
+330,[330],Push,PUSH,막대,Push something with a rubber rod.,고무,[],16,0.6875,True,0.6875,7,1,3,0.125,weak,8,0.625,0.4297,0.8,0.0,0.2,1
+331,[331],Push,PUSH,막대,Push something with a wooden rod.,나무,[],16,0.5,True,0.5,7,0,1,0.0,weak,7,0.5,0.25,0.2,0.0,0.6667,1
+332,[332],Push,PUSH,막대,Push something with a plastic rod.,플라스틱,[],16,0.5,True,0.5,7,1,0,0.125,weak,8,0.625,0.3125,0.75,0.0,0.5,1
+333,[333],Push,PUSH,블록,Push something with a steel block.,강철,[],16,0.75,True,0.75,4,7,1,0.6364,strong,11,1.1364,0.8523,0.625,0.125,0.5,1
+334,[334],Push,PUSH,블록,Push something with a rubber block.,고무,[],16,0.6875,True,0.6875,8,1,2,0.1111,weak,9,0.6111,0.4201,1.0,0.2,0.125,0
+335,[335],Push,PUSH,블록,Push something with a wooden block.,나무,[],16,0.75,True,0.75,7,3,2,0.3,weak,10,0.8,0.6,0.75,0.0,0.4286,0
+336,[336],Push,PUSH,블록,Push something with a plastic block.,플라스틱,[],16,0.5,True,0.5,6,0,2,0.0,weak,6,0.5,0.25,0.3333,0.0,0.25,0
+337,[337],Push,PUSH,주걱,Push something with a steel spatula.,강철,[],16,0.5625,True,0.5625,5,4,0,0.4444,weak,9,0.9444,0.5312,0.5,0.0,0.5,1
+338,[338],Push,PUSH,주걱,Push something with a rubber spatula.,고무,[],16,0.75,True,0.75,11,0,1,0.0,weak,11,0.5,0.375,0.2857,0.2857,0.3333,0
+339,[339],Push,PUSH,주걱,Push something with a wooden spatula.,나무,[],16,0.5,True,0.5,7,1,0,0.125,weak,8,0.625,0.3125,0.0,0.4,0.0,0
+340,[340],Push,PUSH,주걱,Push something with a plastic spatula.,플라스틱,[],16,0.6875,True,0.6875,9,0,2,0.0,weak,9,0.5,0.3438,0.6667,0.0,0.25,0
+341,[341],Push,PUSH,손잡이,Push something with a steel handle.,강철,[],16,0.4375,False,0.5625,4,2,1,0.3333,weak,6,0.8333,0.3646,1.0,0.1429,0.6,0
+342,[342],Push,PUSH,손잡이,Push something with a rubber handle.,고무,[],16,0.625,True,0.625,9,1,0,0.1,weak,10,0.6,0.375,0.8,0.0,0.0,1
+343,[343],Push,PUSH,손잡이,Push something with a wooden handle.,나무,[],16,0.6875,True,0.6875,8,3,0,0.2727,weak,11,0.7727,0.5312,0.4,0.0,0.25,0
+344,[344],Push,PUSH,손잡이,Push something with a plastic handle.,플라스틱,[],16,0.5625,True,0.5625,7,1,1,0.125,weak,8,0.625,0.3516,0.5,0.5,0.0,0
+345,[345],Push,PUSH,롤러,Push something with a steel roller.,강철,[],16,0.9375,True,0.9375,8,3,4,0.2727,weak,11,0.7727,0.7244,0.5714,0.3333,0.3636,0
+346,[346],Push,PUSH,롤러,Push something with a rubber roller.,고무,[],16,0.625,True,0.625,9,1,0,0.1,weak,10,0.6,0.375,0.8,0.0,0.0,0
+347,[347],Push,PUSH,롤러,Push something with a wooden roller.,나무,[],16,0.625,True,0.625,8,2,0,0.2,weak,10,0.7,0.4375,0.5,0.0,0.125,1
+348,[348],Push,PUSH,롤러,Push something with a plastic roller.,플라스틱,[],16,0.875,True,0.875,13,1,0,0.0714,weak,14,0.5714,0.5,0.875,0.1667,0.0909,0
+349,[349],Push,PUSH,밀대 헤드,Push something with a floor wiper.,,[],16,0.8125,True,0.8125,9,3,1,0.25,weak,12,0.75,0.6094,0.6,0.1667,0.2,0
+350,[350],Push,PUSH,카드,Push something with a card.,,[],16,0.5625,True,0.5625,8,0,1,0.0,weak,8,0.5,0.2812,1.0,0.8333,0.6667,1
+351,[351],Release,RELEASE,볼펜,Place an object that can be held in one hand down.,,[],16,0.375,False,0.625,5,0,1,0.0,weak,5,0.5,0.1875,0.0,0.2,0.0,0
+352,[352],Release,RELEASE,마라카스,Place maracas down.,,[],16,0.6875,True,0.6875,8,3,0,0.2727,weak,11,0.7727,0.5312,0.5,0.4286,0.6667,0
+353,[353],Release,RELEASE,종,Place a bell down.,,[],16,0.8125,True,0.8125,12,1,0,0.0769,weak,13,0.5769,0.4687,0.5,0.5714,0.6667,2
+354,[354],Release,RELEASE,막대,Place a steel object that can be held in one hand down.,강철,[],16,0.375,False,0.625,4,2,0,0.3333,weak,6,0.8333,0.3125,1.0,0.4,,0
+355,[355],Release,RELEASE,막대,Place a rubber object that can be held in one hand down.,고무,[],16,0.5,True,0.5,7,0,1,0.0,weak,7,0.5,0.25,,0.0,0.3333,1
+356,[356],Release,RELEASE,막대,Place a wooden object that can be held in one hand down.,나무,[],16,0.375,False,0.625,5,0,1,0.0,weak,5,0.5,0.1875,0.0,0.2,0.3333,0
+357,[357],Release,RELEASE,막대,Place a plastic object that can be held in one hand down.,플라스틱,[],16,0.5625,True,0.5625,9,0,0,0.0,weak,9,0.5,0.2812,,0.1429,0.0,2
+358,"[358, 359]",Release,RELEASE,컵,Place a cup down.,,"['차가운', '뜨거운']",32,0.5,True,0.5,12,3,1,0.2,weak,15,0.7,0.35,,0.2727,0.75,2
+360,"[360, 364]",Release,RELEASE,컵,Place a steel cup down.,강철,"['차가운', '뜨거운']",32,0.625,True,0.625,12,7,1,0.3684,weak,19,0.8684,0.5428,0.5,0.5294,0.6667,1
+361,"[361, 365]",Release,RELEASE,컵,Place a rubber cup down.,고무,"['차가운', '뜨거운']",32,0.5625,True,0.5625,16,1,1,0.0588,weak,17,0.5588,0.3143,0.0,0.0,0.0,1
+362,"[362, 366]",Release,RELEASE,컵,Place a wooden cup down.,나무,"['차가운', '뜨거운']",32,0.5,True,0.5,13,1,2,0.0714,weak,14,0.5714,0.2857,0.0,0.0714,0.0,1
+363,"[363, 367]",Release,RELEASE,컵,Place a plastic cup down.,플라스틱,"['차가운', '뜨거운']",32,0.5,True,0.5,15,1,0,0.0625,weak,16,0.5625,0.2812,1.0,0.3333,0.0,3
+368,[368],Spread,SPREAD,주걱,Spread something with a steel spatula.,강철,[],16,0.8125,True,0.8125,9,3,1,0.25,weak,12,0.75,0.6094,0.8333,0.1667,0.2727,1
+369,[369],Spread,SPREAD,주걱,Spread something with a rubber spatula.,고무,[],16,0.75,True,0.75,11,1,0,0.0833,weak,12,0.5833,0.4375,0.8333,0.5,0.0,1
+370,[370],Spread,SPREAD,주걱,Spread something with a wooden spatula.,나무,[],16,0.625,True,0.625,8,0,2,0.0,weak,8,0.5,0.3125,0.6667,0.0,0.0,0
+371,[371],Spread,SPREAD,주걱,Spread something with a plastic spatula.,플라스틱,[],16,0.6875,True,0.6875,10,1,0,0.0909,weak,11,0.5909,0.4062,0.6667,0.1667,0.0,1
+372,[372],Spread,SPREAD,페인트 붓,Spread something with a steel paintbrush.,강철,[],16,0.75,True,0.75,6,6,0,0.5,weak,12,1.0,0.75,0.6667,0.75,0.5,0
+373,[373],Spread,SPREAD,페인트 붓,Spread something with a rubber paintbrush.,고무,[],16,0.8125,True,0.8125,11,2,0,0.1538,weak,13,0.6538,0.5312,0.8333,0.25,0.1818,1
+374,[374],Spread,SPREAD,페인트 붓,Spread something with a wooden paintbrush.,나무,[],16,0.6875,True,0.6875,10,1,0,0.0909,weak,11,0.5909,0.4062,0.75,0.0,0.1,0
+375,[375],Spread,SPREAD,페인트 붓,Spread something with a plastic paintbrush.,플라스틱,[],16,0.625,True,0.625,10,0,0,0.0,weak,10,0.5,0.3125,1.0,0.0,0.2222,0
+376,[376],Spread,SPREAD,미니 롤러,Spread something with a steel mini roller.,강철,[],16,0.8125,True,0.8125,10,2,1,0.1667,weak,12,0.6667,0.5417,0.75,0.0,0.1667,0
+377,[377],Spread,SPREAD,미니 롤러,Spread something with a rubber mini roller.,고무,[],16,0.75,True,0.75,8,4,0,0.3333,weak,12,0.8333,0.625,0.8333,0.0,0.1111,0
+378,[378],Spread,SPREAD,미니 롤러,Spread something with a wooden mini roller.,나무,[],16,0.875,True,0.875,13,1,0,0.0714,weak,14,0.5714,0.5,0.75,0.1667,0.0,1
+379,[379],Spread,SPREAD,미니 롤러,Spread something with a plastic mini roller.,플라스틱,[],16,0.8125,True,0.8125,11,1,1,0.0833,weak,12,0.5833,0.474,0.75,0.3333,0.0,0
+380,[380],Spread,SPREAD,숟가락,Spread something with a steel spoon.,강철,[],16,0.75,True,0.75,11,1,0,0.0833,weak,12,0.5833,0.4375,0.75,0.25,0.4444,0
+381,[381],Spread,SPREAD,숟가락,Spread something with a rubber spoon.,고무,[],16,0.75,True,0.75,10,1,1,0.0909,weak,11,0.5909,0.4432,0.6667,0.1667,0.2,0
+382,[382],Spread,SPREAD,숟가락,Spread something with a wooden spoon.,나무,[],16,0.6875,True,0.6875,9,1,1,0.1,weak,10,0.6,0.4125,0.5,0.0,0.375,0
+383,[383],Spread,SPREAD,숟가락,Spread something with a plastic spoon.,플라스틱,[],16,0.8125,True,0.8125,12,0,1,0.0,weak,12,0.5,0.4062,1.0,0.5714,0.0,2
+384,[384],Wear,WEAR,손목시계,Wear a wristwatch.,,[],16,0.375,False,0.625,6,0,0,0.0,weak,6,0.5,0.1875,0.0,0.2,0.6667,0
+385,[385],Wear,WEAR,반지,Wear a ring.,,[],16,0.375,False,0.625,6,0,0,0.0,weak,6,0.5,0.1875,0.3333,0.6667,0.0,1
+386,[386],Wear,WEAR,장갑,Wear gloves.,,[],16,0.5625,True,0.5625,6,2,1,0.25,weak,8,0.75,0.4219,0.75,0.0,0.4,2
+387,[387],Wear,WEAR,모자,Wear a hat.,,[],16,0.3125,False,0.6875,5,0,0,0.0,weak,5,0.5,0.1562,,0.0,0.0,2
+388,[388],Wear,WEAR,이어버드,Wear earbuds.,,[],16,0.5,True,0.5,7,1,0,0.125,weak,8,0.625,0.3125,0.0,0.4,0.0,0
+389,[389],Wear,WEAR,브로치,Wear a brooch.,,[],16,0.375,False,0.625,5,1,0,0.1667,weak,6,0.6667,0.25,0.0,1.0,0.0,0
+390,[390],Wear,WEAR,펜던트,Wear a pendant.,,[],16,0.375,False,0.625,6,0,0,0.0,weak,6,0.5,0.1875,0.0,0.25,0.0,0
+391,[391],Wear,WEAR,키홀더 스트랩,Wear a key-holder strap.,,[],16,0.4375,False,0.5625,4,1,2,0.2,weak,5,0.7,0.3062,0.3333,0.2,0.6667,1
+392,[392],Bite,BITE,사과,Eat an apple.,,[],16,0.75,True,0.75,11,1,0,0.0833,weak,12,0.5833,0.4375,0.2,0.4286,0.6667,2
+393,[393],Bite,BITE,아이스바,Eat an ice pop.,,[],16,0.1875,False,0.8125,3,0,0,0.0,weak,3,0.5,0.0938,1.0,0.0,0.0,1
+394,[394],Bite,BITE,빵 조각,Eat a piece of bread.,,[],16,0.5,True,0.5,8,0,0,0.0,weak,8,0.5,0.25,0.5,0.3333,0.6,0
+395,[395],Bite,BITE,육포,Eat beef jerky.,,[],16,0.4375,False,0.5625,7,0,0,0.0,weak,7,0.5,0.2188,0.2,0.0,1.0,0
+396,[396],Block,BLOCK,방패,Block something with a steel shield.,강철,[],16,0.8125,True,0.8125,1,12,0,0.9231,strong,13,1.4231,1.1562,0.5,0.1667,1.0,1
+397,[397],Block,BLOCK,방패,Block something with a rubber shield.,고무,[],16,0.8125,True,0.8125,4,8,1,0.6667,strong,12,1.1667,0.9479,1.0,0.0,0.8,2
+398,[398],Block,BLOCK,방패,Block something with a wooden shield.,나무,[],16,0.8125,True,0.8125,2,8,3,0.8,strong,10,1.3,1.0563,,0.0,0.8889,1
+399,[399],Block,BLOCK,방패,Block something with a plastic shield.,플라스틱,[],16,0.5625,True,0.5625,2,7,0,0.7778,strong,9,1.2778,0.7188,0.0,0.2222,1.0,0
+400,[400],Block,BLOCK,프라이팬,Block something with a frying pan.,,[],16,0.75,True,0.75,2,9,1,0.8182,strong,11,1.3182,0.9886,0.0,0.25,0.875,0
+401,[401],Block,BLOCK,라켓,Block something with a racket.,,[],16,0.8125,True,0.8125,4,7,2,0.6364,strong,11,1.1364,0.9233,0.6667,0.1667,0.8333,1
+402,[402],Blow,BLOW,호루라기,Blow into a whistle.,,[],16,0.75,True,0.75,6,5,1,0.4545,weak,11,0.9545,0.7159,1.0,1.0,0.6,0
+403,[403],Blow,BLOW,카주,Blow into a recorder.,,[],16,0.6875,True,0.6875,11,0,0,0.0,weak,11,0.5,0.3438,0.6,1.0,0.125,0
+404,[404],Blow,BLOW,빨대,Blow through a straw.,,[],16,0.8125,True,0.8125,11,2,0,0.1538,weak,13,0.6538,0.5312,0.8333,0.4,0.1818,0
+405,[405],Close,CLOSE,병,Close a bottle.,,[],16,0.6875,True,0.6875,10,0,1,0.0,weak,10,0.5,0.3438,0.4,0.0,0.5,0
+406,[406],Close,CLOSE,케이스,Close a case.,,[],16,0.75,True,0.75,10,1,1,0.0909,weak,11,0.5909,0.4432,0.6667,0.1818,0.25,1
+407,[407],Close,CLOSE,파우치,Close a pouch.,,[],16,0.5625,True,0.5625,9,0,0,0.0,weak,9,0.5,0.2812,0.6667,0.0,0.0,2
+408,[408],Close,CLOSE,미니 서랍,Close a small drawer.,,[],16,0.75,True,0.75,8,2,2,0.2,weak,10,0.7,0.525,0.3333,0.1429,0.5,0
+409,[409],Close,CLOSE,라이터,Close a lighter.,,[],16,0.625,True,0.625,9,1,0,0.1,weak,10,0.6,0.375,0.0,0.4444,0.6667,0
+410,[410],Close,CLOSE,병,Close a steel bottle.,강철,[],16,0.75,True,0.75,7,4,1,0.3636,weak,11,0.8636,0.6477,0.6,0.0,0.8,0
+411,[411],Close,CLOSE,병,Close a rubber bottle.,고무,[],16,0.4375,False,0.5625,6,1,0,0.1429,weak,7,0.6429,0.2812,0.5,0.0,0.3333,0
+412,[412],Close,CLOSE,병,Close a wooden bottle.,나무,[],16,0.4375,False,0.5625,7,0,0,0.0,weak,7,0.5,0.2188,0.0,0.0,1.0,1
+413,[413],Close,CLOSE,병,Close a plastic bottle.,플라스틱,[],16,0.5,True,0.5,8,0,0,0.0,weak,8,0.5,0.25,0.25,1.0,0.5,1
+430,[430],Hang,HANG,옷걸이,Hang something with a hanger.,,[],16,0.6875,True,0.6875,10,0,1,0.0,weak,10,0.5,0.3438,0.5,0.7143,0.3333,2
+431,[431],Hang,HANG,빨래집게,Hang something with a clothespin.,,[],16,0.4375,False,0.5625,6,1,0,0.1429,weak,7,0.6429,0.2812,0.6667,0.5,1.0,0
+432,[432],Pierce,POKE,바늘,Pierce something with a needle.,,[],16,0.5,True,0.5,6,2,0,0.25,weak,8,0.75,0.375,1.0,1.0,,1
+433,[433],Pierce,POKE,꼬치,Pierce something with a skewer.,,[],16,0.625,True,0.625,6,2,2,0.25,weak,8,0.75,0.4688,0.8,1.0,0.3333,1
+434,[434],Pierce,POKE,탐침,Pierce something with a probe.,,[],16,0.625,True,0.625,8,1,1,0.1111,weak,9,0.6111,0.3819,1.0,0.625,0.5,0
+435,[435],Pierce,POKE,조각칼,Pierce something with a carving knife.,,[],16,0.75,True,0.75,5,5,2,0.5,weak,10,1.0,0.75,1.0,1.0,0.6667,0
+436,[436],Pump,PUMP,손펌프,Pump a hand pump.,,[],16,0.6875,True,0.6875,7,3,1,0.3,weak,10,0.8,0.55,0.4286,0.0,0.5714,0
+437,[437],Pump,PUMP,비누 디스펜서,Pump a soap dispenser.,,[],16,0.625,True,0.625,8,2,0,0.2,weak,10,0.7,0.4375,1.0,0.125,0.6667,1
+438,[438],Pump,PUMP,스프레이 병,Pump a spray bottle.,,[],16,0.75,True,0.75,7,4,1,0.3636,weak,11,0.8636,0.6477,0.5,0.2857,0.8,1
+439,[439],Flatten,ROLL_FLATTEN,미니 밀대,Flatten something with a steel mini rolling pin.,강철,[],16,0.875,True,0.875,10,4,0,0.2857,weak,14,0.7857,0.6875,0.6667,0.1,0.4444,0
+440,[440],Flatten,ROLL_FLATTEN,미니 밀대,Flatten something with a rubber mini rolling pin.,고무,[],16,0.8125,True,0.8125,11,1,1,0.0833,weak,12,0.5833,0.474,0.7143,0.1429,0.2,0
+441,[441],Flatten,ROLL_FLATTEN,미니 밀대,Flatten something with a wooden mini rolling pin.,나무,[],16,0.75,True,0.75,9,3,0,0.25,weak,12,0.75,0.5625,0.75,0.0,0.0,1
+442,[442],Flatten,ROLL_FLATTEN,미니 밀대,Flatten something with a plastic mini rolling pin.,플라스틱,[],16,0.625,True,0.625,10,0,0,0.0,weak,10,0.5,0.3125,0.6667,0.0,0.0,0
+443,[443],Flatten,ROLL_FLATTEN,한손 롤러,Flatten something with a steel handheld roller.,강철,[],16,0.8125,True,0.8125,8,4,1,0.3333,weak,12,0.8333,0.6771,0.7143,0.2857,0.4545,0
+444,[444],Flatten,ROLL_FLATTEN,한손 롤러,Flatten something with a rubber handheld roller.,고무,[],16,0.875,True,0.875,12,1,1,0.0769,weak,13,0.5769,0.5048,0.4286,0.1429,0.0,0
+445,[445],Flatten,ROLL_FLATTEN,한손 롤러,Flatten something with a wooden handheld roller.,나무,[],16,0.75,True,0.75,8,1,3,0.1111,weak,9,0.6111,0.4583,0.8,0.0,0.1111,0
+446,[446],Flatten,ROLL_FLATTEN,한손 롤러,Flatten something with a plastic handheld roller.,플라스틱,[],16,0.8125,True,0.8125,11,2,0,0.1538,weak,13,0.6538,0.5312,0.6667,0.25,0.1667,0
+447,[447],Flatten,ROLL_FLATTEN,벽지 롤러,Flatten something with a steel wallpaper roller.,강철,[],16,0.625,True,0.625,7,3,0,0.3,weak,10,0.8,0.5,0.6667,0.4286,0.5,0
+448,[448],Flatten,ROLL_FLATTEN,벽지 롤러,Flatten something with a rubber wallpaper roller.,고무,[],16,0.8125,True,0.8125,11,1,1,0.0833,weak,12,0.5833,0.474,0.5556,0.1429,0.2,0
+449,[449],Flatten,ROLL_FLATTEN,벽지 롤러,Flatten something with a wooden wallpaper roller.,나무,[],16,0.8125,True,0.8125,13,0,0,0.0,weak,13,0.5,0.4062,0.6667,0.1667,0.1111,0
+450,[450],Flatten,ROLL_FLATTEN,벽지 롤러,Flatten something with a plastic wallpaper roller.,플라스틱,[],16,0.75,True,0.75,9,2,1,0.1818,weak,11,0.6818,0.5114,0.8,0.0,0.4545,0

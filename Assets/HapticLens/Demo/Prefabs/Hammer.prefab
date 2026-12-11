@@ -160,6 +160,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: HapticLens.Demo::HapticLens.Demo.StrikeWobble
   runWhenNotHeld: 0
+  reportEngineEvents: 1
   strikePoint: {fileID: 7843575508527834665}
   strikeRadius: 0.03
   wobblePart: {fileID: 7287072795796119583}
@@ -298,6 +299,9 @@ GameObject:
   - component: {fileID: 9181326720509186681}
   - component: {fileID: 2477928760616789559}
   - component: {fileID: 7604729253958023397}
+  - component: {fileID: 2096719750606633197}
+  - component: {fileID: 2579137030968014388}
+  - component: {fileID: 2951879801062676905}
   m_Layer: 0
   m_Name: Hammer
   m_TagString: Untagged
@@ -367,6 +371,10 @@ MonoBehaviour:
   activation: 3
   affordanceNote: Long handle invites a power grasp near its end for leverage. Strike
     the table (or swing and stop) to make the head ring.
+  actionAffordance: 
+  oneShotAction: 0
+  idleAffordance: 
+  material: 1
   gripPoint: {fileID: 1668937346447238396}
   focusRegion: {fileID: 7287072795796119583}
   focusRadius: 0.065
@@ -512,7 +520,7 @@ MonoBehaviour:
   m_StartingSingleGrabTransformers: []
   m_StartingMultipleGrabTransformers: []
   m_AddDefaultGrabTransformers: 1
-  m_FarAttachMode: 0
+  m_FarAttachMode: 1
   m_LimitLinearVelocity: 0
   m_LimitAngularVelocity: 0
   m_MaxLinearVelocityDelta: 10
@@ -530,6 +538,59 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: HapticLens.Runtime::HapticLens.XRIGrabBridge
   analogTrigger: 1
+  pullToHand: 1
+--- !u!114 &2096719750606633197
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4240742904764143636}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 72514080778c18b4088e2dac2dc1ecdf, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: HapticLens.Runtime::HapticLens.ContactHook
+  impulseForFull: 0.6
+  minImpulse: 0.01
+  responseExponent: 0.5
+  cooldown: 0.04
+  detectWhileKinematic: 1
+  contactLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  frequencyHz: 0
+--- !u!114 &2579137030968014388
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4240742904764143636}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 249071734e18fcb49b7510ae5a7bcf98, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: HapticLens.Runtime::HapticLens.ParticleHook
+  rateForFull: 200
+  minRate: 1
+  burstForFull: 30
+  burstMin: 3
+  frequencyHz: 0
+--- !u!114 &2951879801062676905
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4240742904764143636}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a587396857425644095f5ba37cd353cb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: HapticLens.Runtime::HapticLens.ActivationHook
+  threshold: 0.05
+  frequencyHz: 0
 --- !u!1 &4256777308840750371
 GameObject:
   m_ObjectHideFlags: 0

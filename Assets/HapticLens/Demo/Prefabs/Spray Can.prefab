@@ -249,6 +249,9 @@ GameObject:
   - component: {fileID: 8037992884424024044}
   - component: {fileID: 4509801018588802179}
   - component: {fileID: 7086393439261640592}
+  - component: {fileID: 8957352777808148171}
+  - component: {fileID: 5202547004906423116}
+  - component: {fileID: 4700239822038931317}
   m_Layer: 0
   m_Name: Spray Can
   m_TagString: Untagged
@@ -322,6 +325,10 @@ MonoBehaviour:
   activation: 1
   affordanceNote: Cylinder invites a wrap grasp; the index finger reaches the nozzle
     on top. Press to spray a mist forward.
+  actionAffordance: Press
+  oneShotAction: 0
+  idleAffordance: 
+  material: 1
   gripPoint: {fileID: 8013013672617696970}
   focusRegion: {fileID: 9165725237807042012}
   focusRadius: 0.05
@@ -467,7 +474,7 @@ MonoBehaviour:
   m_StartingSingleGrabTransformers: []
   m_StartingMultipleGrabTransformers: []
   m_AddDefaultGrabTransformers: 1
-  m_FarAttachMode: 0
+  m_FarAttachMode: 1
   m_LimitLinearVelocity: 0
   m_LimitAngularVelocity: 0
   m_MaxLinearVelocityDelta: 10
@@ -485,6 +492,59 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: HapticLens.Runtime::HapticLens.XRIGrabBridge
   analogTrigger: 1
+  pullToHand: 1
+--- !u!114 &8957352777808148171
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3463443157475504644}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 72514080778c18b4088e2dac2dc1ecdf, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: HapticLens.Runtime::HapticLens.ContactHook
+  impulseForFull: 0.6
+  minImpulse: 0.01
+  responseExponent: 0.5
+  cooldown: 0.04
+  detectWhileKinematic: 1
+  contactLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  frequencyHz: 0
+--- !u!114 &5202547004906423116
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3463443157475504644}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 249071734e18fcb49b7510ae5a7bcf98, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: HapticLens.Runtime::HapticLens.ParticleHook
+  rateForFull: 200
+  minRate: 1
+  burstForFull: 30
+  burstMin: 3
+  frequencyHz: 0
+--- !u!114 &4700239822038931317
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3463443157475504644}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a587396857425644095f5ba37cd353cb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: HapticLens.Runtime::HapticLens.ActivationHook
+  threshold: 0.05
+  frequencyHz: 0
 --- !u!1 &3695050573167109080
 GameObject:
   m_ObjectHideFlags: 0
@@ -589,6 +649,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: HapticLens.Demo::HapticLens.Demo.PressOnActivate
   runWhenNotHeld: 0
+  reportEngineEvents: 1
   pressedOffset: {x: 0, y: -0.005, z: 0}
   pressedRotationDeg: {x: 0, y: 0, z: 0}
 --- !u!1 &3978764361606573849
@@ -5531,6 +5592,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: HapticLens.Demo::HapticLens.Demo.SprayOnActivate
   runWhenNotHeld: 0
+  reportEngineEvents: 1
   maxRate: 220
 --- !u!1 &7989721571371072670
 GameObject:

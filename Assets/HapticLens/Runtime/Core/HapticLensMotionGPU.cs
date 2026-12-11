@@ -22,16 +22,18 @@ namespace HapticLens
         public double FilterDelaySeconds { get; }
         public ComputeBuffer StatsBuffer => _stats;
         public ComputeBuffer FieldBuffer => _field;
+        /// <summary>Rigid fit of the last frame: 0..5 affine parameters, 6 explained share, 7 rigid rms, 8 residual rms.</summary>
+        public ComputeBuffer RigidBuffer => _rigid;
         public RenderTexture VisualizationTexture { get; private set; }
         /// <summary>Approximate GPU memory held by this pipeline in bytes.</summary>
         public long GpuBytes { get; }
 
         readonly ComputeShader _fftCS;
         readonly ComputeShader _motionCS;
-        readonly ComputeBuffer _frame, _filters, _bands, _conv, _amp, _dirs, _field, _stats;
+        readonly ComputeBuffer _frame, _filters, _bands, _conv, _amp, _dirs, _field, _stats, _weight, _rigid;
         readonly ComputeBuffer _hist, _kernel, _lin;
         readonly float _alphaHi, _alphaLo;
-        readonly int _kRows, _kCols, _kCapture, _kApply, _kAccel, _kLinear, _kCombine, _kReduce, _kVis;
+        readonly int _kRows, _kCols, _kCapture, _kApply, _kAccel, _kLinear, _kCombine, _kReduce, _kVis, _kFit, _kSubtract, _kLever;
         int _head;
         bool _reset = true;
 
@@ -72,6 +74,13 @@ namespace HapticLens
         static readonly int ID_NormMin = Shader.PropertyToID("_NormMin");
         static readonly int ID_VisTex = Shader.PropertyToID("_VisTex");
         static readonly int ID_VisScale = Shader.PropertyToID("_VisScale");
+        static readonly int ID_Weight = Shader.PropertyToID("_Weight");
+        static readonly int ID_Rigid = Shader.PropertyToID("_Rigid");
+        static readonly int ID_FitPass = Shader.PropertyToID("_FitPass");
+        static readonly int ID_RobustScale = Shader.PropertyToID("_RobustScale");
+        static readonly int ID_RigidStrength = Shader.PropertyToID("_RigidStrength");
+        static readonly int ID_Grip = Shader.PropertyToID("_Grip");
+        static readonly int ID_LeverMax = Shader.PropertyToID("_LeverMax");
 
         readonly float _phaseBoundPerc;
         readonly bool _finestQuirk;
@@ -104,6 +113,9 @@ namespace HapticLens
             _kCombine = _motionCS.FindKernel("CombineMotion");
             _kReduce = _motionCS.FindKernel("ReduceStats");
             _kVis = _motionCS.FindKernel("Visualize");
+            _kFit = _motionCS.FindKernel("FitRigid");
+            _kSubtract = _motionCS.FindKernel("SubtractRigid");
+            _kLever = _motionCS.FindKernel("LeverRatio");
 
             int nn = PixelCount;
             int bands = Pyramid.NumBands;
@@ -118,7 +130,10 @@ namespace HapticLens
             _dirs = new ComputeBuffer(Pyramid.Orientations, 8);
             _dirs.SetData(Pyramid.MotionDirs);
             _field = new ComputeBuffer(nn, 8); bytes += nn * 8L;
-            _stats = new ComputeBuffer(16, 4);
+            _stats = new ComputeBuffer(32, 4);
+            _weight = new ComputeBuffer(nn, 4); bytes += nn * 4L;
+            _rigid = new ComputeBuffer(16, 4);
+            _rigid.SetData(new float[16]);
 
             if (Algorithm == MotionAlgorithm.AccelerationPhase)
             {
@@ -178,7 +193,11 @@ namespace HapticLens
         /// <summary>Records the full analysis of the frame currently held in the frame buffer.</summary>
         /// <param name="roi">Region of interest in analysis pixels (x, y from the bottom-left).</param>
         /// <param name="normMin">Running minimum of the motion magnitude (for angle-based extraction).</param>
-        public void EnqueueAnalysis(CommandBuffer cmd, RectInt roi, float normMin, bool visualize, float visScale)
+        /// <param name="rigid">Rigid motion removal; null = none (reference HapticLens behaviour, no fit either).</param>
+        /// <param name="lever">Lever ratio about <paramref name="grip"/> (measured whenever given, enabled or not); null = none.</param>
+        /// <param name="grip">Grip point in normalised image coordinates [-1, 1].</param>
+        public void EnqueueAnalysis(CommandBuffer cmd, RectInt roi, float normMin, bool visualize, float visScale,
+            RigidMotionSettings rigid = null, LeverSettings lever = null, Vector2 grip = default)
         {
             int n = Size;
             int nn = PixelCount;
@@ -236,13 +255,52 @@ namespace HapticLens
             cmd.SetComputeBufferParam(_motionCS, _kCombine, ID_Amp, _amp);
             cmd.SetComputeBufferParam(_motionCS, _kCombine, ID_MotionDirs, _dirs);
             cmd.SetComputeBufferParam(_motionCS, _kCombine, ID_Field, _field);
+            cmd.SetComputeBufferParam(_motionCS, _kCombine, ID_Weight, _weight);
             cmd.DispatchCompute(_motionCS, _kCombine, groups, 1, 1);
+
+            // 5b. Rigid (hand-made) motion: fit an affine field over the whole image, optionally subtract it.
+            //     The fit always runs when settings are given, so the explained share is measured in both conditions.
+            if (rigid != null)
+            {
+                cmd.SetComputeFloatParam(_motionCS, ID_RobustScale, Mathf.Max(0.1f, rigid.robustScale));
+                cmd.SetComputeBufferParam(_motionCS, _kFit, ID_Field, _field);
+                cmd.SetComputeBufferParam(_motionCS, _kFit, ID_Weight, _weight);
+                cmd.SetComputeBufferParam(_motionCS, _kFit, ID_Rigid, _rigid);
+                int passes = Mathf.Clamp(rigid.passes, 1, 6);
+                for (int pass = 0; pass < passes; pass++)
+                {
+                    cmd.SetComputeIntParam(_motionCS, ID_FitPass, pass);
+                    cmd.DispatchCompute(_motionCS, _kFit, 1, 1, 1);
+                }
+                float strength = rigid.enabled ? Mathf.Clamp01(rigid.strength) : 0f;
+                if (strength > 0f)
+                {
+                    cmd.SetComputeFloatParam(_motionCS, ID_RigidStrength, strength);
+                    cmd.SetComputeBufferParam(_motionCS, _kSubtract, ID_Field, _field);
+                    cmd.SetComputeBufferParam(_motionCS, _kSubtract, ID_Weight, _weight);
+                    cmd.SetComputeBufferParam(_motionCS, _kSubtract, ID_Rigid, _rigid);
+                    cmd.DispatchCompute(_motionCS, _kSubtract, groups, 1, 1);
+                }
+            }
+
+            // 5c. Lever ratio: how far from the hand the motion happens (the field is not changed; the controller
+            //     turns the ratio into a gain after the normalisation).
+            if (lever != null)
+            {
+                cmd.SetComputeVectorParam(_motionCS, ID_Grip, new Vector4(grip.x, grip.y, 0f, 0f));
+                cmd.SetComputeFloatParam(_motionCS, ID_LeverMax, Mathf.Max(1f, lever.pixelCap));
+                cmd.SetComputeBufferParam(_motionCS, _kLever, ID_Field, _field);
+                cmd.SetComputeBufferParam(_motionCS, _kLever, ID_Weight, _weight);
+                cmd.SetComputeBufferParam(_motionCS, _kLever, ID_Rigid, _rigid);
+                cmd.DispatchCompute(_motionCS, _kLever, 1, 1, 1);
+            }
 
             // 6. Region statistics.
             cmd.SetComputeVectorParam(_motionCS, ID_Roi, new Vector4(roi.xMin, roi.yMin, roi.xMax, roi.yMax));
             cmd.SetComputeFloatParam(_motionCS, ID_NormMin, normMin);
             cmd.SetComputeBufferParam(_motionCS, _kReduce, ID_Field, _field);
             cmd.SetComputeBufferParam(_motionCS, _kReduce, ID_Stats, _stats);
+            cmd.SetComputeBufferParam(_motionCS, _kReduce, ID_Rigid, _rigid);
             cmd.DispatchCompute(_motionCS, _kReduce, 1, 1, 1);
 
             if (visualize)
@@ -286,6 +344,8 @@ namespace HapticLens
             _dirs?.Release();
             _field?.Release();
             _stats?.Release();
+            _weight?.Release();
+            _rigid?.Release();
             _hist?.Release();
             _kernel?.Release();
             _lin?.Release();

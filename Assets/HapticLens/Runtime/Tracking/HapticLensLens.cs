@@ -68,6 +68,7 @@ namespace HapticLens
         bool[] _viewVisible = new bool[1];
         Vector3[] _viewPos = new Vector3[1];
         Quaternion[] _viewRot = new Quaternion[1];
+        Vector2[] _viewGrip = new Vector2[1];
 
         /// <summary>Number of images rendered per analysis frame (3 in MultiView, otherwise 1).</summary>
         public int ViewCount => Mathf.Max(1, _rts.Length);
@@ -76,6 +77,9 @@ namespace HapticLens
         public RectInt ViewRoi(int i) => _viewRois[i];
         /// <summary>Whether the region of interest of view i was in front of its camera at the last render.</summary>
         public bool ViewVisible(int i) => _viewVisible[i];
+        /// <summary>Where the hand holds the object (<see cref="HapticLensTarget.gripPoint"/>) in view i, in normalised
+        /// image coordinates [-1, 1] (x right, y up; may lie outside the image).</summary>
+        public Vector2 ViewGrip(int i) => i >= 0 && i < _viewGrip.Length ? _viewGrip[i] : Vector2.zero;
         HapticLensTarget _frozenFor;
         float _freezeAt;
         bool _frozen;
@@ -134,6 +138,7 @@ namespace HapticLens
                 _viewVisible = new bool[views];
                 _viewPos = new Vector3[views];
                 _viewRot = new Quaternion[views];
+                _viewGrip = new Vector2[views];
             }
             _cam.targetTexture = _rt;
         }
@@ -261,6 +266,7 @@ namespace HapticLens
 
             if (!ComputeRoi(target, roiSource, objCenter, objRadius, out roi)) return false;
             _viewRois[0] = roi;
+            _viewGrip[0] = GripInView(target, objCenter);
             _viewVisible[0] = true;
             _viewPos[0] = _cam.transform.position;
             _viewRot[0] = _cam.transform.rotation;
@@ -302,10 +308,20 @@ namespace HapticLens
                 _viewRot[i] = Quaternion.LookRotation(look[i], up[i]);
                 _cam.transform.SetPositionAndRotation(_viewPos[i], _viewRot[i]);
                 _viewVisible[i] = ComputeRoi(target, roiSource, objCenter, objRadius, out _viewRois[i]);
+                _viewGrip[i] = GripInView(target, objCenter);
                 if (_viewVisible[i] && !any) { roi = _viewRois[i]; any = true; }
             }
             if (any) RenderViews(target, MultiViewCount);
             return any;
+        }
+
+        /// <summary>The grip point (object centre when none is set) in the current camera pose, normalised to [-1, 1].</summary>
+        Vector2 GripInView(HapticLensTarget target, Vector3 objCenter)
+        {
+            Vector3 grip = target.gripPoint != null ? target.gripPoint.position : objCenter;
+            Vector3 vp = _cam.WorldToViewportPoint(grip);
+            if (vp.z <= 1e-4f) return Vector2.zero;
+            return new Vector2(vp.x * 2f - 1f, vp.y * 2f - 1f);
         }
 
         /// <summary>Region of interest (HapticLens extract_point / extract_radius) for the current camera pose.</summary>

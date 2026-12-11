@@ -14,7 +14,7 @@ using UnityEngine.XR.Interaction.Toolkit.Interactables;
 namespace HapticLens.EditorTools
 {
     /// <summary>
-    /// Builds the demo: generated textures and materials, 12 example objects (prefabs) with their affordances,
+    /// Builds the demo: generated textures and materials, 15 example objects (prefabs) with their affordances,
     /// a table scene with an XR rig (if the XRI Starter Assets are imported) and the HapticLens system.
     /// </summary>
     public static class HapticLensDemoBuilder
@@ -84,7 +84,7 @@ namespace HapticLens.EditorTools
 
             var env = new GameObject("Environment").transform;
             Part(env, PrimitiveType.Plane, "Floor", Vector3.zero, new Vector3(4f, 1f, 4f), palette.Mat("Floor", new Color(0.55f, 0.57f, 0.6f), "checker", new Vector2(20, 20)));
-            Part(env, PrimitiveType.Cube, "Table", new Vector3(0f, TableTop / 2f, 0.7f), new Vector3(1.9f, TableTop, 0.62f), palette.Mat("Table", new Color(0.62f, 0.5f, 0.38f), "noise", new Vector2(4, 2)));
+            Part(env, PrimitiveType.Cube, "Table", new Vector3(0f, TableTop / 2f, 0.72f), new Vector3(1.9f, TableTop, 0.86f), palette.Mat("Table", new Color(0.62f, 0.5f, 0.38f), "noise", new Vector2(4, 2)));
 
             // XR rig (or a plain camera)
             Camera view = CreateRig();
@@ -93,29 +93,37 @@ namespace HapticLens.EditorTools
             CreateSystem(view);
 
             // Example objects
-            var objects = new List<(Func<Palette, GameObject> build, Quaternion rot)>
+            // Front row: the objects whose affordances make the affordance gate differ from no gate
+            // (Aim / Drink shut it; File / abrade vs Wipe and Fire vs Pour scale it far apart).
+            var objects = new List<(Func<Palette, GameObject> build, Quaternion rot, HapticMaterial material)>
             {
-                (BuildDrill, Quaternion.identity),
-                (BuildToothbrush, Quaternion.Euler(0f, -20f, 0f)),
-                (BuildMixer, Quaternion.identity),
-                (BuildSprayCan, Quaternion.identity),
-                (BuildFan, Quaternion.identity),
-                (BuildGrinder, Quaternion.identity),
-                (BuildHammer, Quaternion.Euler(0f, 15f, 0f)),
-                (BuildRattle, Quaternion.Euler(0f, -15f, 0f)),
-                (BuildBottle, Quaternion.identity),
-                (BuildPhone, Quaternion.Euler(70f, 0f, 0f)),
-                (BuildHeart, Quaternion.identity),
-                (BuildBlock, Quaternion.Euler(0f, 30f, 0f)),
+                (BuildPistol, Quaternion.Euler(0f, 0f, 90f), HapticMaterial.Metal),
+                (BuildSandingBlock, Quaternion.identity, HapticMaterial.Wood),
+                (BuildSponge, Quaternion.identity, HapticMaterial.Foam),
+                (BuildBottle, Quaternion.identity, HapticMaterial.HardPlastic),
+                (BuildHammer, Quaternion.Euler(0f, 15f, 0f), HapticMaterial.Metal),
+                (BuildDrill, Quaternion.identity, HapticMaterial.HardPlastic),
+                (BuildToothbrush, Quaternion.Euler(0f, -20f, 0f), HapticMaterial.HardPlastic),
+                (BuildMixer, Quaternion.identity, HapticMaterial.Metal),
+                (BuildSprayCan, Quaternion.identity, HapticMaterial.Metal),
+                (BuildFan, Quaternion.identity, HapticMaterial.HardPlastic),
+                (BuildGrinder, Quaternion.identity, HapticMaterial.Wood),
+                (BuildRattle, Quaternion.Euler(0f, -15f, 0f), HapticMaterial.HardPlastic),
+                (BuildPhone, Quaternion.Euler(70f, 0f, 0f), HapticMaterial.Glass),
+                (BuildHeart, Quaternion.identity, HapticMaterial.Rubber),
+                (BuildBlock, Quaternion.Euler(0f, 30f, 0f), HapticMaterial.Wood),
+                (BuildMassager, Quaternion.Euler(0f, 0f, 90f), HapticMaterial.HardPlastic),
             };
+            float[] rowZ = { 0.46f, 0.72f, 0.98f };
 
             var objRoot = new GameObject("Example Objects").transform;
             var labelRoot = new GameObject("Labels").transform;
             for (int i = 0; i < objects.Count; i++)
             {
                 int row = i / 6, col = i % 6;
-                var pos = new Vector3(-0.75f + col * 0.3f, 0f, row == 0 ? 0.56f : 0.84f);
+                var pos = new Vector3(-0.75f + col * 0.3f, 0f, rowZ[row]);
                 var go = objects[i].build(palette);
+                go.GetComponent<HapticLensTarget>().material = objects[i].material;
                 string prefabPath = $"{PrefabDir}/{go.name}.prefab";
                 var prefab = PrefabUtility.SaveAsPrefabAsset(go, prefabPath);
                 Object.DestroyImmediate(go);
@@ -125,13 +133,14 @@ namespace HapticLens.EditorTools
                 PlaceOnTable(inst);
 
                 var t = inst.GetComponent<HapticLensTarget>();
-                AddLabel(labelRoot, $"{i + 1}. {t.displayName}\n{Pretty(t.grasp)} / {t.activation}",
-                    new Vector3(pos.x, TableTop + 0.003f, row == 0 ? 0.44f : 0.70f));
+                AddLabel(labelRoot, $"{i + 1}. {t.displayName}\n{AffordanceSummary(inst, t)}",
+                    new Vector3(pos.x, TableTop + 0.003f, rowZ[row] - 0.115f));
             }
 
             AddSign(labelRoot,
                 "HapticLens real-time demo\n" +
-                "VR: grab with grip, use with trigger.  Desktop: click = grab/release, Space = trigger, X = shake, C = strike\n" +
+                "VR: right A = grab / drop, left grip = grab, trigger = use.  B = Per-object / +Material carrier, X = camera\n" +
+                "Desktop: click = grab/release, Space = trigger, X = shake, C = strike, B = condition, G = camera\n" +
                 "F1 = HUD   Backspace = reset objects",
                 new Vector3(0f, 1.32f, 1.12f));
 
@@ -139,6 +148,18 @@ namespace HapticLens.EditorTools
             AddSceneToBuild(ScenePath);
             AssetDatabase.SaveAssets();
             Debug.Log($"[HapticLens] Demo scene built: {ScenePath} ({objects.Count} objects)");
+        }
+
+        /// <summary>Afford2Hap affordances the object can be labelled with, for its table label.</summary>
+        static string AffordanceSummary(GameObject go, HapticLensTarget t)
+        {
+            var list = new List<string>();
+            void Add(string a) { if (!string.IsNullOrWhiteSpace(a) && !list.Contains(a.Trim())) list.Add(a.Trim()); }
+            var sensor = go.GetComponent<AffordanceSensor>();
+            if (sensor != null) { Add(sensor.slideAffordance); Add(sensor.drinkAffordance); Add(sensor.pourAffordance); }
+            Add(t.ActionAffordance);
+            Add(t.IdleAffordance ?? "Hold");
+            return string.Join(" / ", list);
         }
 
         static string Pretty(GraspType g)
@@ -426,6 +447,7 @@ namespace HapticLens.EditorTools
         {
             var root = NewObject("Spray Can", GraspType.CylindricalGrip, ActivationType.Trigger,
                 "Cylinder invites a wrap grasp; the index finger reaches the nozzle on top. Press to spray a mist forward.", 0.35f, out var t);
+            t.actionAffordance = "Press"; // Afford2Hap affordance of pressing the nozzle
             var tr = root.transform;
             var red = p.Mat("Can Red", new Color(0.9f, 0.2f, 0.15f), "stripes", new Vector2(4, 1));
             Part(tr, PrimitiveType.Cylinder, "Can", Vector3.zero, new Vector3(0.055f, 0.08f, 0.055f), red);
@@ -547,6 +569,12 @@ namespace HapticLens.EditorTools
             water.AddComponent<LiquidSlosh>().container = tr;
             t.focusRegion = Pivot(tr, "Surface", new Vector3(0f, 0.04f, 0f));
             t.focusRadius = 0.045f;
+            // Drinking (43% of raters expect vibration) shuts the affordance gate although the water sloshes on screen;
+            // pouring keeps it open but weak.
+            var sensor = root.AddComponent<AffordanceSensor>();
+            sensor.drinkAffordance = "Drink";
+            sensor.pourAffordance = "Pour";
+            sensor.mouth = Pivot(tr, "Mouth", new Vector3(0f, 0.14f, 0f));
             return Finish(root, t);
         }
 
@@ -579,11 +607,188 @@ namespace HapticLens.EditorTools
             return Finish(root, t);
         }
 
+        static GameObject BuildMassager(Palette p)
+        {
+            var root = NewObject("Dual-Mode Massager", GraspType.PowerGrip, ActivationType.Trigger,
+                "Pistol grip with a trigger. Half press: the finely ribbed pad buzzes fast and small. Full press: the percussion arm thumps the big rubber ball with a long, slow stroke.", 1.0f, out var t);
+            var tr = root.transform;
+            var body = p.Mat("Massager Body", new Color(0.2f, 0.22f, 0.26f), "plain", Vector2.one);
+            Part(tr, PrimitiveType.Cube, "Handle", Vector3.zero, new Vector3(0.034f, 0.11f, 0.04f), body, new Vector3(12f, 0f, 0f));
+            Part(tr, PrimitiveType.Cylinder, "Body", new Vector3(0f, 0.075f, 0.02f), new Vector3(0.056f, 0.06f, 0.056f), body, AlongZ);
+            var trig = Part(tr, PrimitiveType.Cube, "Trigger", new Vector3(0f, 0.035f, 0.032f), new Vector3(0.012f, 0.026f, 0.014f), p.Mat("Red Plastic", new Color(0.85f, 0.12f, 0.1f), "plain", Vector2.one), default, false);
+            trig.AddComponent<PressOnActivate>().pressedOffset = new Vector3(0f, 0f, -0.009f);
+
+            // Fine scale: a ribbed, striped pad on top of the body (ribs 4 mm wide, 11 mm apart).
+            var pad = Pivot(tr, "Buzz Pad", new Vector3(0f, 0.106f, 0.02f));
+            var padMat = p.Mat("Buzz Pad Ribs", new Color(0.3f, 0.95f, 0.85f), "stripes", new Vector2(1f, 1f));
+            Part(pad, PrimitiveType.Cube, "Pad Base", Vector3.zero, new Vector3(0.044f, 0.004f, 0.088f), padMat, default, false);
+            for (int r = 0; r < 8; r++)
+                Part(pad, PrimitiveType.Cube, $"Rib {r}", new Vector3(0f, 0.005f, -0.0385f + r * 0.011f), new Vector3(0.044f, 0.007f, 0.004f), padMat, default, false);
+
+            // Coarse scale: a percussion arm with a big, untextured rubber ball.
+            var arm = Pivot(tr, "Percussion Arm", new Vector3(0f, 0.075f, 0.08f));
+            Part(arm, PrimitiveType.Cylinder, "Shaft", new Vector3(0f, 0f, 0.02f), new Vector3(0.018f, 0.02f, 0.018f), p.Mat("Shaft Metal", new Color(0.7f, 0.72f, 0.76f), "plain", Vector2.one), AlongZ, false);
+            Part(arm, PrimitiveType.Sphere, "Ball", new Vector3(0f, 0f, 0.068f), new Vector3(0.062f, 0.062f, 0.062f), p.Mat("Rubber Ball", new Color(1f, 0.45f, 0.1f), "plain", Vector2.one), default, false);
+
+            var m = root.AddComponent<DualModeMassager>();
+            m.buzzPart = pad;
+            m.thumpPart = arm;
+            // No focus region: the ROI covers the whole object so both motions are measured.
+            return Finish(root, t);
+        }
+
         static GameObject BuildBlock(Palette p)
         {
             var root = NewObject("Wooden Block", GraspType.PowerGrip, ActivationType.None,
                 "No moving parts: control condition. Any vibration comes only from how the block moves in the hand (most visible in Head View lens mode).", 0.3f, out var t);
             Part(root.transform, PrimitiveType.Cube, "Block", Vector3.zero, new Vector3(0.06f, 0.06f, 0.12f), p.Mat("Light Wood", new Color(0.85f, 0.68f, 0.45f), "noise", new Vector2(1, 1)));
+            return Finish(root, t);
+        }
+
+        static GameObject BuildPistol(Palette p)
+        {
+            var root = NewObject("Pistol", GraspType.PowerGrip, ActivationType.Trigger,
+                "Pistol grip invites a power grasp with the index finger on the trigger. Aiming moves it but raters expect no vibration (Aim 31%); each pull fires one shot with a strong kick (Fire 84%, strong).", 0.9f, out var t);
+            t.actionAffordance = "Fire";
+            t.oneShotAction = true;
+            t.idleAffordance = "Aim";
+            var tr = root.transform;
+            var gun = Pivot(tr, "Gun", Vector3.zero); // kicks up around the grip
+            var metal = p.Mat("Gun Metal", new Color(0.2f, 0.21f, 0.23f), "checker", new Vector2(1, 4));
+            Part(gun, PrimitiveType.Cube, "Grip", Vector3.zero, new Vector3(0.03f, 0.1f, 0.042f), p.Mat("Gun Grip", new Color(0.28f, 0.2f, 0.14f), "noise", new Vector2(2, 3)), new Vector3(15f, 0f, 0f));
+            Part(gun, PrimitiveType.Cube, "Frame", new Vector3(0f, 0.052f, 0.045f), new Vector3(0.026f, 0.022f, 0.15f), metal);
+            var slide = Part(gun, PrimitiveType.Cube, "Slide", new Vector3(0f, 0.075f, 0.045f), new Vector3(0.03f, 0.024f, 0.16f), p.Mat("Gun Slide", new Color(0.55f, 0.57f, 0.62f), "stripes", new Vector2(1, 8)), default, false);
+            Part(gun, PrimitiveType.Cylinder, "Barrel", new Vector3(0f, 0.075f, 0.13f), new Vector3(0.012f, 0.008f, 0.012f), metal, AlongZ, false);
+            Part(gun, PrimitiveType.Cube, "Trigger Guard", new Vector3(0f, 0.028f, 0.04f), new Vector3(0.008f, 0.005f, 0.05f), metal, default, false);
+            var trig = Part(gun, PrimitiveType.Cube, "Trigger", new Vector3(0f, 0.036f, 0.03f), new Vector3(0.007f, 0.018f, 0.007f), p.Mat("Red Plastic", new Color(0.85f, 0.12f, 0.1f), "plain", Vector2.one), default, false);
+            trig.AddComponent<PressOnActivate>().pressedOffset = new Vector3(0f, 0f, -0.006f);
+            var muzzle = Pivot(gun, "Muzzle", new Vector3(0f, 0.075f, 0.14f));
+
+            // Muzzle flash: a hot core, a forward cone and four petals (rolled at random every shot), and a light.
+            var flash = Pivot(muzzle, "Muzzle Flash", new Vector3(0f, 0f, 0.012f));
+            var flashMat = p.Mat("Muzzle Flash", new Color(1f, 0.85f, 0.3f), "plain", Vector2.one, unlit: true);
+            var coreMat = p.Mat("Muzzle Flash Core", new Color(1f, 0.97f, 0.8f), "plain", Vector2.one, unlit: true);
+            Part(flash, PrimitiveType.Sphere, "Core", new Vector3(0f, 0f, 0.012f), new Vector3(0.035f, 0.035f, 0.045f), coreMat, default, false);
+            Part(flash, PrimitiveType.Sphere, "Cone", new Vector3(0f, 0f, 0.05f), new Vector3(0.03f, 0.03f, 0.1f), flashMat, default, false);
+            for (int k = 0; k < 4; k++)
+            {
+                var petal = Pivot(flash, "Petal " + k, Vector3.zero, new Vector3(0f, 0f, 45f + 90f * k));
+                Part(petal, PrimitiveType.Sphere, "Petal", new Vector3(0f, 0.03f, 0.02f), new Vector3(0.012f, 0.06f, 0.02f), flashMat, default, false);
+            }
+            var light = muzzle.gameObject.AddComponent<Light>();
+            light.type = LightType.Point;
+            light.color = new Color(1f, 0.75f, 0.4f);
+            light.range = 1.2f;
+            light.intensity = 0f;
+            light.shadows = LightShadows.None;
+            light.enabled = false;
+
+            // Smoke: a fast puff from the muzzle that slows down, grows and drifts up, and a small one from the port.
+            var smoke = Pivot(muzzle, "Smoke", new Vector3(0f, 0f, 0.01f));
+            var ps = smoke.gameObject.AddComponent<ParticleSystem>();
+            ConfigureParticles(ps, p, new Color(0.85f, 0.85f, 0.85f, 0.6f), 1.2f, 1.1f, 0.012f, 0.04f, 18f, 240);
+            {
+                var main = ps.main;
+                main.gravityModifier = -0.03f;
+                var lim = ps.limitVelocityOverLifetime;
+                lim.enabled = true;
+                lim.drag = 6f;
+                var size = ps.sizeOverLifetime;
+                size.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.EaseInOut(0f, 0.6f, 1f, 3f));
+            }
+            var port = Pivot(gun, "Ejection Port", new Vector3(0.016f, 0.082f, 0.06f), Quaternion.LookRotation(new Vector3(1f, 0.75f, -0.3f)).eulerAngles);
+            var portSmoke = Pivot(port, "Port Smoke", Vector3.zero, new Vector3(-60f, 0f, 0f));
+            var pps = portSmoke.gameObject.AddComponent<ParticleSystem>();
+            ConfigureParticles(pps, p, new Color(0.8f, 0.8f, 0.8f, 0.45f), 0.8f, 0.25f, 0.008f, 0.02f, 30f, 80);
+
+            // Brass casing thrown out to the right, tumbling, under gravity.
+            var casingGo = Pivot(port, "Casing", Vector3.zero);
+            var cps = casingGo.gameObject.AddComponent<ParticleSystem>();
+            {
+                var main = cps.main;
+                main.loop = true;
+                main.playOnAwake = true;
+                main.startLifetime = 0.7f;
+                main.startSpeed = new ParticleSystem.MinMaxCurve(1.6f, 2.2f);
+                main.startSize = 0.0095f;
+                main.startRotation3D = true;
+                main.startRotationX = new ParticleSystem.MinMaxCurve(0f, 2f * Mathf.PI);
+                main.startRotationY = new ParticleSystem.MinMaxCurve(0f, 2f * Mathf.PI);
+                main.startRotationZ = new ParticleSystem.MinMaxCurve(0f, 2f * Mathf.PI);
+                main.gravityModifier = 1f;
+                main.simulationSpace = ParticleSystemSimulationSpace.World;
+                main.maxParticles = 12;
+                var em = cps.emission;
+                em.rateOverTime = 0f;
+                var shape = cps.shape;
+                shape.shapeType = ParticleSystemShapeType.Cone;
+                shape.angle = 12f;
+                shape.radius = 0.001f;
+                var rot = cps.rotationOverLifetime;
+                rot.enabled = true;
+                rot.separateAxes = true;
+                rot.x = new ParticleSystem.MinMaxCurve(-30f, 30f);
+                rot.y = new ParticleSystem.MinMaxCurve(-10f, 10f);
+                rot.z = new ParticleSystem.MinMaxCurve(-30f, 30f);
+                var cr = cps.GetComponent<ParticleSystemRenderer>();
+                cr.renderMode = ParticleSystemRenderMode.Mesh;
+                var tmp = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                cr.mesh = tmp.GetComponent<MeshFilter>().sharedMesh;
+                Object.DestroyImmediate(tmp);
+                cr.alignment = ParticleSystemRenderSpace.Local;
+                cr.sharedMaterial = p.Mat("Brass", new Color(0.86f, 0.66f, 0.26f), "plain", Vector2.one);
+            }
+
+            var recoil = gun.gameObject.AddComponent<RecoilOnTrigger>();
+            recoil.kickPart = gun; recoil.slide = slide.transform;
+            recoil.flash = flash.gameObject; recoil.flashLight = light;
+            recoil.smoke = ps; recoil.portSmoke = pps; recoil.casing = cps;
+            t.focusRegion = Pivot(gun, "Focus", new Vector3(0f, 0.07f, 0.08f)); t.focusRadius = 0.09f;
+            Finish(root, t);
+            root.GetComponent<ActivationHook>().threshold = recoil.threshold; // Fire starts with the shot, not a light touch
+            return root;
+        }
+
+        static GameObject BuildSandingBlock(Palette p)
+        {
+            var root = NewObject("Sanding Block", GraspType.PowerGrip, ActivationType.None,
+                "Wooden block with coarse sandpaper underneath. Rub it along the table: raters expect strong vibration for filing / abrading (91%, 0.84).", 0.25f, out var t);
+            var tr = root.transform;
+            var body = Pivot(tr, "Body", Vector3.zero);
+            Part(body, PrimitiveType.Cube, "Block", Vector3.zero, new Vector3(0.07f, 0.035f, 0.11f), p.Mat("Light Wood", new Color(0.85f, 0.68f, 0.45f), "noise", new Vector2(1, 1)));
+            Part(body, PrimitiveType.Cube, "Knob", new Vector3(0f, 0.03f, 0f), new Vector3(0.03f, 0.025f, 0.075f), p.Mat("Dark Wood", new Color(0.35f, 0.22f, 0.12f), "noise", Vector2.one));
+            Part(body, PrimitiveType.Cube, "Sandpaper", new Vector3(0f, -0.0195f, 0f), new Vector3(0.072f, 0.004f, 0.112f), p.Mat("Sandpaper", new Color(0.5f, 0.36f, 0.22f), "noise", new Vector2(6, 9)));
+            var slidePoint = Pivot(tr, "Slide Point", new Vector3(0f, -0.022f, 0f));
+            var dust = Pivot(slidePoint, "Dust", Vector3.zero, new Vector3(-90f, 0f, 0f));
+            var ps = dust.gameObject.AddComponent<ParticleSystem>();
+            ConfigureParticles(ps, p, new Color(0.85f, 0.72f, 0.5f, 0.85f), 0.5f, 0.25f, 0.003f, 0.008f, 75f, 250);
+            var sensor = root.AddComponent<AffordanceSensor>();
+            sensor.slideAffordance = "File / abrade";
+            sensor.slidePoint = slidePoint; sensor.slideRadius = 0.012f;
+            var fb = body.gameObject.AddComponent<SlideFeedback>();
+            fb.part = body; fb.judderDegPerMps = 10f; fb.judderHz = 17f; fb.particles = ps; fb.particlesPerMps = 160f;
+            t.focusRegion = Pivot(tr, "Focus", new Vector3(0f, -0.01f, 0f)); t.focusRadius = 0.07f;
+            return Finish(root, t);
+        }
+
+        static GameObject BuildSponge(Palette p)
+        {
+            var root = NewObject("Kitchen Sponge", GraspType.PowerGrip, ActivationType.None,
+                "Soft sponge: wipe the table with it. Raters expect only weak vibration for wiping (70%, 0.52) - the same rubbing as the sanding block, a third as strong.", 0.05f, out var t);
+            var tr = root.transform;
+            var body = Pivot(tr, "Body", Vector3.zero);
+            Part(body, PrimitiveType.Cube, "Sponge", Vector3.zero, new Vector3(0.07f, 0.035f, 0.105f), p.Mat("Sponge Yellow", new Color(1f, 0.85f, 0.25f), "noise", new Vector2(3, 3)));
+            Part(body, PrimitiveType.Cube, "Scrub Pad", new Vector3(0f, 0.0205f, 0f), new Vector3(0.07f, 0.006f, 0.105f), p.Mat("Scrub Green", new Color(0.15f, 0.55f, 0.25f), "noise", new Vector2(4, 6)));
+            var slidePoint = Pivot(tr, "Slide Point", new Vector3(0f, -0.018f, 0f));
+            var foam = Pivot(slidePoint, "Foam", Vector3.zero, new Vector3(-90f, 0f, 0f));
+            var ps = foam.gameObject.AddComponent<ParticleSystem>();
+            ConfigureParticles(ps, p, new Color(1f, 1f, 1f, 0.75f), 0.8f, 0.06f, 0.004f, 0.011f, 80f, 250);
+            var sensor = root.AddComponent<AffordanceSensor>();
+            sensor.slideAffordance = "Wipe";
+            sensor.slidePoint = slidePoint; sensor.slideRadius = 0.012f;
+            var fb = body.gameObject.AddComponent<SlideFeedback>();
+            fb.part = body; fb.judderDegPerMps = 0f; fb.squashPerMps = 0.35f; fb.squashHz = 5f; fb.particles = ps; fb.particlesPerMps = 60f;
+            t.focusRegion = Pivot(tr, "Focus", new Vector3(0f, -0.01f, 0f)); t.focusRadius = 0.07f;
             return Finish(root, t);
         }
 

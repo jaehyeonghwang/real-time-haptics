@@ -10,6 +10,9 @@
 #pragma kernel TemporalLinear
 #pragma kernel CombineMotion
 #pragma kernel ReduceStats
+#pragma kernel FitRigid
+#pragma kernel SubtractRigid
+#pragma kernel LeverRatio
 #pragma kernel Visualize
 
 #define PI 3.14159265358979323846
@@ -53,6 +56,31 @@ uint _UseShiftCorrection;             // 1 for acceleration mode
 uint _IncludeFinestQuirk;             // replicate the reference implementation's level-0 term
 float _AmpThreshold;                  // amplitude confidence mask (0 = off, reference behaviour)
 RWStructuredBuffer<float2> _Field;    // [NN] summed 2D motion field
+RWStructuredBuffer<float> _Weight;    // [NN] phase confidence of the pixel (0 = no valid band, e.g. background)
+
+// ---- rigid (hand-made) motion removal ---------------------------------------------------------
+// The held object is rigid, so the motion the hand gives it (and the head gives the image) is, to first order,
+// an affine field over the image: a(p) = b + A p (translation, rotation, scale, shear; for a rotation about the
+// grip the motion grows linearly with the distance from the hand). It is fitted to the whole field by weighted
+// least squares, refined by robust (Cauchy) passes so that a small moving part does not pull the fit, and then
+// subtracted: what remains is the object's own, non-rigid motion (moving parts, particles, deformation).
+// _Rigid: 0..5 (bx, Axx, Axy, by, Ayx, Ayy) in normalised image coordinates [-1, 1],
+//         6 share of the field energy the rigid model explains, 7 rms of the rigid part, 8 rms of the residual.
+RWStructuredBuffer<float> _Rigid;
+uint _FitPass;                        // 0 = plain weighted fit, > 0 = robust refit around the previous pass
+float _RobustScale;                   // Cauchy scale in units of the previous pass's residual rms
+float _RigidStrength;                 // 0 = measure only, 1 = subtract the whole rigid field
+
+// ---- lever (moment) ratio ---------------------------------------------------------------------
+// The same motion far from the hand loads the wrist more (moment = lever arm x force). The field itself is left as
+// it is (the min-max normalisation would cancel any weighting); instead the energy-weighted image distance of the
+// motion from the grip point is measured, relative to the mean distance over the object:
+//   ratio = sum |f|^2 min(r / mean r, max) / sum |f|^2      (1 = motion spread like the object, > 1 = at the far end)
+// and applied as a gain after the normalisation (HapticLensController). In a view the image distance is the lever
+// arm of the moment about that view's axis; MultiView's three orthogonal views cover the three axes.
+// _Rigid[9] = mean r, _Rigid[10] = ratio.
+float2 _Grip;                         // grip point in normalised image coordinates [-1, 1]
+float _LeverMax;                      // upper clamp of r / mean r per pixel
 
 // ---- extraction -----------------------------------------------------------------------------
 RWStructuredBuffer<float> _Stats;
@@ -229,6 +257,7 @@ void CombineMotion(uint3 id : SV_DispatchThreadID)
     if (i >= _NN) return;
 
     float2 field = float2(0.0, 0.0);
+    float weight = 0.0;
     for (uint o = 0; o < _Orientations; o++)
     {
         float2 dir = _MotionDirs[o];
@@ -240,7 +269,9 @@ void CombineMotion(uint3 id : SV_DispatchThreadID)
             {
                 float c0 = _Conv[o * _NN + i];
                 float s0 = ShiftCorrect(0.0, c0, true, 1);
-                field += dir * PhaseUnwrapRef(s0, 0.0, 2.0) * Confidence(o, i);
+                float w0 = Confidence(o, i);
+                field += dir * PhaseUnwrapRef(s0, 0.0, 2.0) * w0;
+                weight = max(weight, w0);
             }
             // Level L (fine) is corrected with level L+1 (coarse). The coarsest level only feeds the
             // magnified video in the reference implementation and is not part of the motion sum.
@@ -250,16 +281,23 @@ void CombineMotion(uint3 id : SV_DispatchThreadID)
                 float coa = _Conv[((L + 1) * _Orientations + o) * _NN + i];
                 float s = ShiftCorrect(fin, coa, true, L + 2);
                 uint bf = L * _Orientations + o;
-                field += dir * PhaseUnwrapRef(s, fin, 2.0) * min(Confidence(bf, i), Confidence(bf + _Orientations, i));
+                float wl = min(Confidence(bf, i), Confidence(bf + _Orientations, i));
+                field += dir * PhaseUnwrapRef(s, fin, 2.0) * wl;
+                weight = max(weight, wl);
             }
         }
         else
         {
             for (uint L2 = 0; L2 < _NumLevels; L2++)
-                field += dir * _Conv[(L2 * _Orientations + o) * _NN + i] * Confidence(L2 * _Orientations + o, i);
+            {
+                float w2 = Confidence(L2 * _Orientations + o, i);
+                field += dir * _Conv[(L2 * _Orientations + o) * _NN + i] * w2;
+                weight = max(weight, w2);
+            }
         }
     }
     _Field[i] = field;
+    _Weight[i] = weight;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -359,7 +397,198 @@ void ReduceStats(uint3 gtid : SV_GroupThreadID)
         _Stats[9] = sB[0].z;
         _Stats[10] = sB[0].w;
         _Stats[11] = sC[0].x;
+        _Stats[12] = _Rigid[6];
+        _Stats[13] = _Rigid[7];
+        _Stats[14] = _Rigid[8];
+        _Stats[15] = _Rigid[10];
     }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Rigid motion fit (one thread group). Normal equations of a(p) = b + A p, shared by both components.
+groupshared float4 sP[2];
+
+float2 PixelPos(uint i)
+{
+    return float2(((float)(i % _N) + 0.5) / (float)_N * 2.0 - 1.0,
+                  ((float)(i / _N) + 0.5) / (float)_N * 2.0 - 1.0);
+}
+
+float2 AffineAt(float4 p0, float2 p1, float2 p)
+{
+    return float2(p0.x + p0.y * p.x + p0.z * p.y, p0.w + p1.x * p.x + p1.y * p.y);
+}
+
+// Solves the symmetric system [a b c; b d e; c e f] x = r.
+float3 Solve3(float a, float b, float c, float d, float e, float f, float3 r)
+{
+    float A = d * f - e * e, B = c * e - b * f, C = b * e - c * d;
+    float det = a * A + b * B + c * C;
+    if (abs(det) < 1e-20) return float3(0.0, 0.0, 0.0);
+    float D = a * f - c * c, E = b * c - a * e, F = a * d - b * b;
+    return float3(A * r.x + B * r.y + C * r.z, B * r.x + D * r.y + E * r.z, C * r.x + E * r.y + F * r.z) / det;
+}
+
+void ReduceShared(uint t)
+{
+    GroupMemoryBarrierWithGroupSync();
+    for (uint s = REDUCE_THREADS / 2; s > 0; s >>= 1)
+    {
+        if (t < s)
+        {
+            sA[t] += sA[t + s];
+            sB[t] += sB[t + s];
+            sC[t] += sC[t + s];
+        }
+        GroupMemoryBarrierWithGroupSync();
+    }
+}
+
+[numthreads(REDUCE_THREADS, 1, 1)]
+void FitRigid(uint3 gtid : SV_GroupThreadID)
+{
+    uint t = gtid.x;
+    uint i;
+    float4 q0 = float4(0.0, 0.0, 0.0, 0.0);
+    float2 q1 = float2(0.0, 0.0);
+    float c2 = 0.0;
+    if (_FitPass > 0)
+    {
+        // previous pass: its parameters and the rms of its residual set the robust scale
+        q0 = float4(_Rigid[0], _Rigid[1], _Rigid[2], _Rigid[3]);
+        q1 = float2(_Rigid[4], _Rigid[5]);
+        float2 acc = float2(0.0, 0.0);
+        for (i = t; i < _NN; i += REDUCE_THREADS)
+        {
+            float w = _Weight[i];
+            if (w <= 0.0) continue;
+            float2 r = _Field[i] - w * AffineAt(q0, q1, PixelPos(i));
+            acc += float2(w * dot(r, r), w);
+        }
+        sA[t] = float4(acc, 0.0, 0.0);
+        sB[t] = float4(0.0, 0.0, 0.0, 0.0);
+        sC[t] = float4(0.0, 0.0, 0.0, 0.0);
+        ReduceShared(t);
+        c2 = max(sA[0].x / max(sA[0].y, 1e-9) * _RobustScale * _RobustScale, 1e-12);
+        GroupMemoryBarrierWithGroupSync();
+    }
+
+    float4 a = float4(0.0, 0.0, 0.0, 0.0); // sum w, w x, w y, w x x
+    float4 b = float4(0.0, 0.0, 0.0, 0.0); // sum w x y, w y y, w fx, w x fx
+    float4 c = float4(0.0, 0.0, 0.0, 0.0); // sum w y fx, w fy, w x fy, w y fy
+    for (i = t; i < _NN; i += REDUCE_THREADS)
+    {
+        float w = _Weight[i];
+        if (w <= 0.0) continue;
+        float2 p = PixelPos(i);
+        float2 f = _Field[i] / w; // the field is scaled by the confidence: fit the motion itself
+        if (_FitPass > 0)
+        {
+            float2 r = f - AffineAt(q0, q1, p);
+            w *= w / (1.0 + w * w * dot(r, r) / c2);
+        }
+        else w *= w;
+        a += w * float4(1.0, p.x, p.y, p.x * p.x);
+        b += w * float4(p.x * p.y, p.y * p.y, f.x, p.x * f.x);
+        c += w * float4(p.y * f.x, f.y, p.x * f.y, p.y * f.y);
+    }
+    sA[t] = a;
+    sB[t] = b;
+    sC[t] = c;
+    ReduceShared(t);
+    if (t == 0)
+    {
+        float4 A = sA[0], B = sB[0], C = sC[0];
+        float ridge = 1e-3 * A.x; // keeps thin or tiny objects from producing huge slopes
+        float3 px = Solve3(A.x, A.y, A.z, A.w + ridge, B.x, B.y + ridge, float3(B.z, B.w, C.x));
+        float3 py = Solve3(A.x, A.y, A.z, A.w + ridge, B.x, B.y + ridge, float3(C.y, C.z, C.w));
+        if (A.x <= 1e-6) { px = float3(0.0, 0.0, 0.0); py = float3(0.0, 0.0, 0.0); }
+        sP[0] = float4(px, py.x);
+        sP[1] = float4(py.y, py.z, 0.0, 0.0);
+        _Rigid[0] = px.x; _Rigid[1] = px.y; _Rigid[2] = px.z;
+        _Rigid[3] = py.x; _Rigid[4] = py.y; _Rigid[5] = py.z;
+    }
+    GroupMemoryBarrierWithGroupSync();
+
+    // How much of the field the rigid model explains (plain confidence weights).
+    float4 p0 = sP[0];
+    float2 p1 = sP[1].xy;
+    float4 e = float4(0.0, 0.0, 0.0, 0.0); // total, residual, rigid energy, weight
+    for (i = t; i < _NN; i += REDUCE_THREADS)
+    {
+        float w = _Weight[i];
+        if (w <= 0.0) continue;
+        float2 f = _Field[i];
+        float2 m = w * AffineAt(p0, p1, PixelPos(i));
+        float2 r = f - m;
+        e += float4(dot(f, f), dot(r, r), dot(m, m), w);
+    }
+    GroupMemoryBarrierWithGroupSync();
+    sA[t] = e;
+    sB[t] = float4(0.0, 0.0, 0.0, 0.0);
+    sC[t] = float4(0.0, 0.0, 0.0, 0.0);
+    ReduceShared(t);
+    if (t == 0)
+    {
+        float4 E = sA[0];
+        float wsum = max(E.w, 1e-9);
+        _Rigid[6] = E.x > 1e-12 ? saturate(1.0 - E.y / E.x) : 0.0;
+        _Rigid[7] = sqrt(E.z / wsum);
+        _Rigid[8] = sqrt(E.y / wsum);
+    }
+}
+
+[numthreads(REDUCE_THREADS, 1, 1)]
+void LeverRatio(uint3 gtid : SV_GroupThreadID)
+{
+    uint t = gtid.x;
+    uint i;
+    float2 acc = float2(0.0, 0.0);
+    for (i = t; i < _NN; i += REDUCE_THREADS)
+    {
+        float w = _Weight[i];
+        if (w <= 0.0) continue;
+        acc += float2(w * length(PixelPos(i) - _Grip), w);
+    }
+    sA[t] = float4(acc, 0.0, 0.0);
+    sB[t] = float4(0.0, 0.0, 0.0, 0.0);
+    sC[t] = float4(0.0, 0.0, 0.0, 0.0);
+    ReduceShared(t);
+    float meanR = sA[0].x / max(sA[0].y, 1e-9);
+    bool valid = sA[0].y > 1e-6 && meanR > 1e-6;
+    GroupMemoryBarrierWithGroupSync();
+    float2 e = float2(0.0, 0.0);
+    if (valid)
+    {
+        for (i = t; i < _NN; i += REDUCE_THREADS)
+        {
+            if (_Weight[i] <= 0.0) continue;
+            float2 f = _Field[i];
+            float m2 = dot(f, f);
+            e += float2(m2 * min(length(PixelPos(i) - _Grip) / meanR, _LeverMax), m2);
+        }
+    }
+    sA[t] = float4(e, 0.0, 0.0);
+    sB[t] = float4(0.0, 0.0, 0.0, 0.0);
+    sC[t] = float4(0.0, 0.0, 0.0, 0.0);
+    ReduceShared(t);
+    if (t == 0)
+    {
+        _Rigid[9] = valid ? meanR : 0.0;
+        _Rigid[10] = sA[0].y > 1e-12 ? sA[0].x / sA[0].y : 1.0;
+    }
+}
+
+[numthreads(64, 1, 1)]
+void SubtractRigid(uint3 id : SV_DispatchThreadID)
+{
+    uint i = id.x;
+    if (i >= _NN) return;
+    float w = _Weight[i];
+    if (w <= 0.0) return;
+    float4 p0 = float4(_Rigid[0], _Rigid[1], _Rigid[2], _Rigid[3]);
+    float2 p1 = float2(_Rigid[4], _Rigid[5]);
+    _Field[i] -= _RigidStrength * w * AffineAt(p0, p1, PixelPos(i));
 }
 
 // ---------------------------------------------------------------------------------------------

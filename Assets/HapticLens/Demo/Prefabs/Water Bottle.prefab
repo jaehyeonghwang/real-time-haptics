@@ -280,6 +280,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: HapticLens.Demo::HapticLens.Demo.LiquidSlosh
   runWhenNotHeld: 0
+  reportEngineEvents: 1
   container: {fileID: 5289549826661270921}
   naturalFrequencyHz: 2.5
   dampingRatio: 0.08
@@ -297,8 +298,11 @@ GameObject:
   - component: {fileID: 4917976244096120824}
   - component: {fileID: 7514201029824331018}
   - component: {fileID: 1495798657477494499}
+  - component: {fileID: 3288847795222621230}
   - component: {fileID: 7210836215531801904}
   - component: {fileID: 6749742771311179457}
+  - component: {fileID: 4463173037249938645}
+  - component: {fileID: 8727444436067325225}
   m_Layer: 0
   m_Name: Water Bottle
   m_TagString: Untagged
@@ -325,6 +329,7 @@ Transform:
   - {fileID: 3281533686666748045}
   - {fileID: 2333777268586638390}
   - {fileID: 7881934690193230922}
+  - {fileID: 5519381745359683221}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!54 &4917976244096120824
@@ -371,6 +376,10 @@ MonoBehaviour:
   activation: 2
   affordanceNote: Cylindrical body invites a wrap grasp. Tilting or shaking it makes
     the water slosh behind the clear wall.
+  actionAffordance: 
+  oneShotAction: 0
+  idleAffordance: 
+  material: 3
   gripPoint: {fileID: 241646554887555990}
   focusRegion: {fileID: 7881934690193230922}
   focusRadius: 0.045
@@ -391,6 +400,30 @@ MonoBehaviour:
   m_EditorClassIdentifier: HapticLens.Demo::HapticLens.Demo.RespawnOnFall
   killHeight: -1
   resetAllKey: 8
+--- !u!114 &3288847795222621230
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6294493839600132607}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7f4df79779c568a4481d339273c13cb7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: HapticLens.Runtime::HapticLens.AffordanceSensor
+  slideAffordance: 
+  slidePoint: {fileID: 0}
+  slideRadius: 0.03
+  slideSpeed: 0.05
+  drinkAffordance: Drink
+  pourAffordance: Pour
+  mouth: {fileID: 5519381745359683221}
+  localUp: {x: 0, y: 1, z: 0}
+  drinkTiltDeg: 45
+  mouthDistance: 0.22
+  pourTiltDeg: 95
+  holdSec: 0.15
 --- !u!114 &7210836215531801904
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -516,7 +549,7 @@ MonoBehaviour:
   m_StartingSingleGrabTransformers: []
   m_StartingMultipleGrabTransformers: []
   m_AddDefaultGrabTransformers: 1
-  m_FarAttachMode: 0
+  m_FarAttachMode: 1
   m_LimitLinearVelocity: 0
   m_LimitAngularVelocity: 0
   m_MaxLinearVelocityDelta: 10
@@ -534,6 +567,42 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: HapticLens.Runtime::HapticLens.XRIGrabBridge
   analogTrigger: 1
+  pullToHand: 1
+--- !u!114 &4463173037249938645
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6294493839600132607}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 72514080778c18b4088e2dac2dc1ecdf, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: HapticLens.Runtime::HapticLens.ContactHook
+  impulseForFull: 0.6
+  minImpulse: 0.01
+  responseExponent: 0.5
+  cooldown: 0.04
+  detectWhileKinematic: 1
+  contactLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  frequencyHz: 0
+--- !u!114 &8727444436067325225
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6294493839600132607}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a587396857425644095f5ba37cd353cb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: HapticLens.Runtime::HapticLens.ActivationHook
+  threshold: 0.05
+  frequencyHz: 0
 --- !u!1 &6924430913163168549
 GameObject:
   m_ObjectHideFlags: 0
@@ -714,3 +783,34 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!1 &9050710435671487695
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 5519381745359683221}
+  m_Layer: 0
+  m_Name: Mouth
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &5519381745359683221
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 9050710435671487695}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0.14, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 5289549826661270921}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}

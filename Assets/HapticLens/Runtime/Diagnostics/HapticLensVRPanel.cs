@@ -28,11 +28,18 @@ namespace HapticLens
 
         const int UiLayer = 5;
         const int PlotW = 256, PlotH = 64;
+        // Info table under the plot, in panel units (1 = panel width): a key column and a value column.
+        const float InfoLeft = -0.49f, InfoRight = 0.49f, InfoTop = -0.315f;
+        const float InfoGap = 0.03f, InfoBottomPad = 0.03f;
+        const float InfoCharSize = 0.0056f, InfoMinCharSize = 0.0036f;
 
         Transform _root;
         Material _lensMat, _fieldMat, _plotMat, _bgMat;
         Renderer _fieldQuad, _lensQuad, _bgQuad;
-        TextMesh _info, _capLens, _capField;
+        TextMesh _keys, _vals, _capLens, _capField;
+        MeshRenderer _keysR, _valsR;
+        float _infoSize = InfoCharSize, _bgTop = 0.49f;
+        readonly System.Text.StringBuilder _kb = new System.Text.StringBuilder(), _vb = new System.Text.StringBuilder();
         // MultiView: one lens image and one motion field per view.
         const int Views = HapticLensLens.MultiViewCount;
         readonly Renderer[] _viewLens = new Renderer[Views], _viewField = new Renderer[Views];
@@ -151,7 +158,11 @@ namespace HapticLens
             Quad("Plot", new Vector2(0f, -0.195f), new Vector2(0.98f, 0.21f), 0f, _plotMat);
             _capLens = Text("Caption Lens", new Vector2(-0.25f, 0.475f), TextAnchor.UpperCenter, 0.0055f);
             _capField = Text("Caption Field", new Vector2(0.25f, 0.475f), TextAnchor.UpperCenter, 0.0055f);
-            _info = Text("Info", new Vector2(-0.49f, -0.31f), TextAnchor.UpperLeft, 0.0062f);
+            _keys = Text("Info Keys", new Vector2(InfoLeft, InfoTop), TextAnchor.UpperLeft, InfoCharSize);
+            _keys.color = new Color(0.55f, 0.55f, 0.58f);
+            _vals = Text("Info Values", new Vector2(InfoLeft + 0.2f, InfoTop), TextAnchor.UpperLeft, InfoCharSize);
+            _keysR = _keys.GetComponent<MeshRenderer>();
+            _valsR = _vals.GetComponent<MeshRenderer>();
 
             // MultiView grid: lens images on top, their motion fields below.
             for (int i = 0; i < Views; i++)
@@ -182,9 +193,7 @@ namespace HapticLens
                 _viewField[i].enabled = multi;
                 _viewLabel[i].gameObject.SetActive(multi);
             }
-            var bg = _bgQuad.transform;
-            bg.localPosition = new Vector3(0f, multi ? 0.035f : -0.06f, bg.localPosition.z);
-            bg.localScale = new Vector3(1.04f, multi ? 1.29f : 1.1f, 1f);
+            _bgTop = multi ? 0.68f : 0.49f; // the bottom follows the info table (FitInfo)
             if (multi)
             {
                 _capLens.transform.localPosition = new Vector3(0f, 0.665f, -0.003f);
@@ -241,7 +250,33 @@ namespace HapticLens
             }
 
             _plot.Redraw();
-            _info.text = InfoText(target);
+            FillInfo(target);
+            FitInfo();
+        }
+
+        /// <summary>Lines the value column up after the widest key, shrinks both columns when a value would run past
+        /// the right edge, and stretches the background down to the last line.</summary>
+        void FitInfo()
+        {
+            Bounds kb = _keysR.localBounds, vb = _valsR.localBounds;
+            float keyW = Mathf.Max(0f, kb.max.x), valW = Mathf.Max(0f, vb.max.x);
+            if (keyW > 0f && valW > 0f)
+            {
+                float fit = (InfoRight - InfoLeft - InfoGap) / (keyW + valW);
+                float goal = Mathf.Clamp(_infoSize * fit, InfoMinCharSize, InfoCharSize);
+                // shrink at once, grow back slowly (the numbers change width a little every frame)
+                _infoSize = goal < _infoSize ? goal : Mathf.Min(goal, _infoSize * 1.01f);
+                if (fit > 1f && fit < 1.04f) _infoSize = Mathf.Min(_infoSize, goal); // keep a small margin
+            }
+            _keys.characterSize = _infoSize;
+            _vals.characterSize = _infoSize;
+            _vals.transform.localPosition = new Vector3(InfoLeft + keyW + InfoGap, InfoTop, -0.003f);
+
+            float h = Mathf.Max(kb.size.y, vb.size.y);
+            float bottom = InfoTop - h - InfoBottomPad;
+            var bg = _bgQuad.transform;
+            bg.localPosition = new Vector3(0f, 0.5f * (_bgTop + bottom), bg.localPosition.z);
+            bg.localScale = new Vector3(1.04f, _bgTop - bottom, 1f);
         }
 
         void Place(HapticLensTarget target)
@@ -274,25 +309,115 @@ namespace HapticLens
             _placed = true;
         }
 
-        string InfoText(HapticLensTarget target)
+        void Row(string key, string value)
         {
+            if (_kb.Length > 0) { _kb.Append('\n'); _vb.Append('\n'); }
+            _kb.Append(key);
+            _vb.Append(string.IsNullOrEmpty(value) ? " " : value.Replace('\n', ' '));
+        }
+
+        static string Hint(string button) => $"   <color=#707070>[{button}]</color>";
+        static string Khz(float hz) => hz >= 1000f ? $"{hz / 1000f:0.#} kHz" : $"{hz:0} Hz";
+
+        void FillInfo(HapticLensTarget target)
+        {
+            _kb.Clear();
+            _vb.Clear();
             var f = controller.LastFrame;
-            string head = target != null
-                ? $"<b>{target.displayName}</b>  <color=#aaaaaa>[{controller.ActiveHand}] trigger {target.Activation:0.00}  {controller.mode}</color>"
-                : "<color=#aaaaaa>nothing held</color>";
+            bool hybrid = _hybrid != null && !controller.IsBaseline;
+
+            Row("Object", target != null
+                ? $"<b>{target.displayName}</b>   <color=#aaaaaa>{controller.ActiveHand} hand, trigger {target.Activation:0.00}</color>"
+                : "<color=#aaaaaa>nothing held</color>");
             var preset = PipelinePresetSwitcher.Instance;
+            string mode = controller.mode.ToString();
             if (preset != null && preset.CurrentName != null)
-                head += $"\n<color=#ffd84a>{preset.Current + 1}/{preset.Presets.Count} {preset.CurrentName}</color>  <color=#888888>(B: next)</color>";
+                mode = $"<color=#ffd84a>{preset.Current + 1}/{preset.Presets.Count} {preset.CurrentName}</color>   " +
+                       $"<color=#aaaaaa>{controller.mode}</color>{Hint("X")}";
+            Row("Camera", mode);
             if (controller.ViewCount > 1 && controller.lens != null)
-                head += $"\n<color=#aaaaaa>MultiView {controller.lens.multiViewAxes} axes, {controller.lens.multiViewCombine} of {controller.ViewCount} views</color>";
-            string outs = "";
-            if (_hybrid != null && !controller.IsBaseline) outs += $"\n<color=#dddddd>{_hybrid.Status}</color>";
+                Row("Views", $"MultiView {controller.lens.multiViewAxes} axes, {controller.lens.multiViewCombine} of {controller.ViewCount}");
+
+            if (!hybrid)
+            {
+                var lv = controller.lever;
+                bool global = controller.globalScale.enabled;
+                string idx = preset != null && preset.CurrentMotion >= 0
+                    ? $"{preset.CurrentMotion + 1}/{preset.motionConditions.Count} " : "";
+                string name = preset != null ? preset.MotionName : (global ? "Global scale" : "Per-object");
+                var ev = controller.events;
+                var tb = controller.carrier;
+                string what = global ? "one fixed range for every object"
+                    : "per-object normalisation" + (ev.enabled ? " + bursts" : "") + (tb.enabled ? " + material carrier" : "");
+                Row("Condition", $"<color={(ev.enabled || tb.enabled ? "#7fe07f" : "#ff9a5a")}><b>{idx}{name}</b></color>   <color=#aaaaaa>{what}</color>{Hint("B")}");
+                Row("Raw", $"<b>{controller.LastRawSignal:0.00}</b>   <color=#aaaaaa>session p99 {controller.SessionRawP99:0.00}  max {controller.SessionRawMax:0.00}</color>" +
+                           (global ? $"   / range {controller.GlobalRange:0.00} = <color=#ffd84a><b>{Mathf.Clamp01(controller.LastRawSignal / controller.GlobalRange):0.00}</b></color>" : ""));
+                var held = target;
+                if (held != null)
+                {
+                    if (controller.MaterialKnown)
+                    {
+                        var mr = controller.CarrierResult;
+                        Row("Carrier", $"<b>{held.material}</b> <color=#aaaaaa>{mr.objectSizeM * 100f:0} cm, part {mr.partSizeM * 100f:0} cm, {mr.massKg:0.00} kg</color>   " +
+                                       $"part {Khz(mr.partHz)} <color=#aaaaaa>-></color> {mr.partCarrierHz:0}  " +
+                                       $"body {mr.bodyHz:0} Hz <color=#aaaaaa>-></color> {mr.bodyCarrierHz:0}  " +
+                                       $"<color=#aaaaaa>w</color> {mr.bodyWeight:0.00} -> " +
+                                       $"base <b>{mr.carrierHz:0}</b> <color=#aaaaaa>(instead of {controller.synthesis.baseFrequencyHz:0})</color>  " +
+                                       (tb.enabled ? $"<color=#ff5aa0><b>{controller.LastFrequencyHz:0} Hz</b></color> <color=#aaaaaa>sent (base + derivative)</color>"
+                                                   : $"<color=#aaaaaa>not sent (runtime default)</color>"));
+                    }
+                    else Row("Carrier", "<color=#aaaaaa>material unknown (runtime default)</color>");
+                }
+                if (lv.enabled)
+                {
+                    string where = controller.LeverRatio > 1.15f ? "far end" : controller.LeverRatio < 0.85f ? "near the hand" : "spread";
+                    Row("Lever", $"motion at <b>{controller.LeverRatio:0.00}</b> x mean distance <color=#aaaaaa>({where})</color>   " +
+                                 $"<color=#ffd84a><b>x{controller.LeverGain:0.00}</b></color> <color=#aaaaaa>x {lv.headroom:0.0} headroom</color>");
+                }
+            }
+
+            if (hybrid)
+            {
+                bool hg = _hybrid.source == HapticHybridSynth.VibrationSource.HapticGen;
+                string cond = hg ? "<color=#c8a0ff><b>3/3 HapticGen</b></color>   <color=#aaaaaa>gate x HapticGen clip</color>"
+                    : _hybrid.gateEnabled ? "<color=#7fe07f><b>1/3 Gate</b></color>   <color=#aaaaaa>screen x affordance gate</color>"
+                    : "<color=#ff9a5a><b>2/3 No gate</b></color>   <color=#aaaaaa>screen only</color>";
+                Row("Condition", cond + Hint("X"));
+
+                bool has = _hybrid.TryGetReadout(controller.ActiveHand, out var r);
+                if (has)
+                {
+                    string state = !_hybrid.gateEnabled ? "<color=#ff9a5a>no gate</color>"
+                        : !r.affordanceGate ? "<color=#aaaaaa>engine gate</color>"
+                        : !r.known ? "<color=#7fe07f>open</color> <color=#aaaaaa>(not in table)</color>"
+                        : r.vibOn ? "<color=#7fe07f>open</color>" : "<color=#ff6060>shut</color>";
+                    string rate = r.known ? $"<color=#aaaaaa>vib {r.vibRate * 100f:0}%</color>   " : "";
+                    Row("Affordance", $"<b>{r.affordance}</b>   {rate}{state}");
+
+                    string total = $"<color=#ffd84a><b>x{r.total:0.00}</b></color>";
+                    Row("Strength", r.shut
+                        ? "<color=#ff6060>x0</color>   <color=#aaaaaa>(gate shut)</color>"
+                        : (r.scaled ? $"{r.scale:0.00} <color=#aaaaaa>{(_hybrid.intensityRule == HapticHybridSynth.IntensityRule.Majority ? (r.scale > 1f ? "strong" : "weak") : "expected")}</color>"
+                                    : $"1.00 <color=#aaaaaa>no gate</color>")
+                          + $"  x {r.gain:0.0} <color=#aaaaaa>gain</color>  = {total}");
+                }
+                if (_hybrid.source == HapticHybridSynth.VibrationSource.HapticGen)
+                    Row("Clip", r.clip != null
+                        ? $"<color=#c8a0ff>{r.clip}</color>   {r.clipTime:0.0} / {r.clipDuration:0.0} s"
+                        : "<color=#707070>none</color>");
+                Row("Drive", $"in {r.tail:0.00}   gate {r.gate:0.00}   out <b>{r.output:0.00}</b>");
+            }
+
+            Row("Signal", $"<color=#ffc828>amp {f.amplitude:0.00}</color>   <color=#ff5aa0>{f.frequencyHz:0} Hz</color>   <color=#5ac8ff>signal {f.signal:0.00}</color>");
+            Row("Latency", $"{controller.Pipeline?.FilterDelaySeconds * 1000:0} + {controller.LastLatencyMs:0} ms");
             foreach (var o in controller.outputs)
-                if (o != null && o.isActiveAndEnabled && !string.IsNullOrEmpty(o.Status)) outs += $"\n<color=#aaaaaa>{o.Status}</color>";
-            string err = string.IsNullOrEmpty(controller.LastError) ? "" : $"\n<color=#ff6060>{controller.LastError}</color>";
-            return head + "\n" +
-                   $"<color=#ffc828>amp {f.amplitude:0.00}</color>   <color=#ff5aa0>{f.frequencyHz:0} Hz</color>   <color=#5ac8ff>signal {f.signal:0.00}</color>\n" +
-                   $"<color=#aaaaaa>delay {controller.Pipeline?.FilterDelaySeconds * 1000:0}+{controller.LastLatencyMs:0} ms</color>" + outs + err;
+                if (o != null && o.isActiveAndEnabled && !string.IsNullOrEmpty(o.Status))
+                    Row("Device", $"<color=#aaaaaa>{o.Status}</color>");
+            if (!string.IsNullOrEmpty(controller.LastError))
+                Row("Error", $"<color=#ff6060>{controller.LastError}</color>");
+
+            _keys.text = _kb.ToString();
+            _vals.text = _vb.ToString();
         }
     }
 }

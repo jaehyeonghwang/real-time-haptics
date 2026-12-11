@@ -1,0 +1,29 @@
+{
+ "note": "Demo objects (Assets/HapticLens/Demo/Prefabs) and the actions the demo lets the user perform. Each action lists the Afford2Hap affordances whose Exp. 1 items are offered to GPT as candidates.",
+ "objects": [
+  {"name": "Power Drill", "description": "Cordless power drill with a pistol grip; squeezing the trigger spins the chuck and the motor housing buzzes.",
+   "actions": [{"action": "Hold", "affordances": ["Hold"]}, {"action": "Turn on", "affordances": ["Turn on", "Activate"]}]},
+  {"name": "Electric Toothbrush", "description": "Slim electric toothbrush; pressing the button makes the brush head oscillate.",
+   "actions": [{"action": "Hold", "affordances": ["Hold"]}, {"action": "Turn on", "affordances": ["Turn on", "Activate"]}]},
+  {"name": "Hand Mixer", "description": "Kitchen hand mixer held from above; the switch spins two counter-rotating beaters.",
+   "actions": [{"action": "Hold", "affordances": ["Hold"]}, {"action": "Turn on", "affordances": ["Turn on", "Activate"]}]},
+  {"name": "Handheld Fan", "description": "Small handheld electric fan pointed at the face; the thumb switch spins the blades.",
+   "actions": [{"action": "Hold", "affordances": ["Hold"]}, {"action": "Turn on", "affordances": ["Turn on", "Activate"]}]},
+  {"name": "Spray Can", "description": "Aerosol spray can; pressing the nozzle on top sprays a mist forward.",
+   "actions": [{"action": "Hold", "affordances": ["Hold"]}, {"action": "Press", "affordances": ["Press", "Dispense"]}]},
+  {"name": "Hammer", "description": "Hammer with a long handle; striking the table makes the head ring.",
+   "actions": [{"action": "Hold", "affordances": ["Hold"]}, {"action": "Hit", "affordances": ["Hit"]}]},
+  {"name": "Clear Rattle", "description": "Baby rattle with a stick handle and a clear chamber of beads that rattle when shaken.",
+   "actions": [{"action": "Hold", "affordances": ["Hold"]}, {"action": "Shake", "affordances": ["Shake"]}]},
+  {"name": "Water Bottle", "description": "Clear plastic water bottle; tilting or shaking it makes the water slosh.",
+   "actions": [{"action": "Hold", "affordances": ["Hold"]}, {"action": "Shake", "affordances": ["Shake"]}]},
+  {"name": "Crank Grinder", "description": "Boxy hand-crank grinder (like a pepper or coffee grinder) held in one hand while the crank on top is turned.",
+   "actions": [{"action": "Hold", "affordances": ["Hold"]}, {"action": "Rotate", "affordances": ["Rotate"]}]},
+  {"name": "Squishy Heart", "description": "Soft squishy heart-shaped toy that beats on its own; squeezing it raises the heart rate.",
+   "actions": [{"action": "Hold", "affordances": ["Hold"]}, {"action": "Press", "affordances": ["Press", "Pinch"]}]},
+  {"name": "Smartphone", "description": "Smartphone held with the screen toward the user while it plays a video clip.",
+   "actions": [{"action": "Hold", "affordances": ["Hold"]}]},
+  {"name": "Wooden Block", "description": "Plain wooden block with no moving parts (control object).",
+   "actions": [{"action": "Hold", "affordances": ["Hold"]}]}
+ ]
+}

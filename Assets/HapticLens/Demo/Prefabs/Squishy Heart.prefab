@@ -79,6 +79,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: HapticLens.Demo::HapticLens.Demo.HeartbeatPulse
   runWhenNotHeld: 0
+  reportEngineEvents: 1
   restingBpm: 70
   excitedBpm: 150
   pulseAmount: 0.12
@@ -187,6 +188,8 @@ GameObject:
   - component: {fileID: 1653515379553108344}
   - component: {fileID: 7625648253118979299}
   - component: {fileID: 644282588664119486}
+  - component: {fileID: 1754380520784321339}
+  - component: {fileID: 817568807469842147}
   m_Layer: 0
   m_Name: Squishy Heart
   m_TagString: Untagged
@@ -255,6 +258,10 @@ MonoBehaviour:
   activation: 5
   affordanceNote: Soft round shape invites a whole-hand spherical grasp. It beats
     on its own; squeeze (trigger) to raise the heart rate.
+  actionAffordance: 
+  oneShotAction: 0
+  idleAffordance: 
+  material: 5
   gripPoint: {fileID: 5065475623355996666}
   focusRegion: {fileID: 0}
   focusRadius: 0.05
@@ -421,7 +428,7 @@ MonoBehaviour:
   m_StartingSingleGrabTransformers: []
   m_StartingMultipleGrabTransformers: []
   m_AddDefaultGrabTransformers: 1
-  m_FarAttachMode: 0
+  m_FarAttachMode: 1
   m_LimitLinearVelocity: 0
   m_LimitAngularVelocity: 0
   m_MaxLinearVelocityDelta: 10
@@ -439,6 +446,42 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: HapticLens.Runtime::HapticLens.XRIGrabBridge
   analogTrigger: 1
+  pullToHand: 1
+--- !u!114 &1754380520784321339
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4584046500221197308}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 72514080778c18b4088e2dac2dc1ecdf, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: HapticLens.Runtime::HapticLens.ContactHook
+  impulseForFull: 0.6
+  minImpulse: 0.01
+  responseExponent: 0.5
+  cooldown: 0.04
+  detectWhileKinematic: 1
+  contactLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  frequencyHz: 0
+--- !u!114 &817568807469842147
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4584046500221197308}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a587396857425644095f5ba37cd353cb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: HapticLens.Runtime::HapticLens.ActivationHook
+  threshold: 0.05
+  frequencyHz: 0
 --- !u!1 &6707486608713859642
 GameObject:
   m_ObjectHideFlags: 0

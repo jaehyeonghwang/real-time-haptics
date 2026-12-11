@@ -13,6 +13,9 @@ namespace HapticLens
     [RequireComponent(typeof(AudioSource))]
     public class AudioActuatorOutput : HapticOutputBase
     {
+        [Tooltip("Off (default) = nothing is played: the demo vibrates the controllers only, and the waveform " +
+                 "would otherwise come out of the PC / headset speakers. On = drive an actuator through the audio output.")]
+        public bool audible = false;
         [Range(0f, 1f)] public float masterVolume = 0.8f;
         [Tooltip("Audio channel that carries the left-hand signal (-1 = none).")]
         public int leftChannel = 0;
@@ -42,6 +45,13 @@ namespace HapticLens
         {
             _sampleRate = AudioSettings.outputSampleRate;
             var src = GetComponent<AudioSource>();
+            if (!audible)
+            {
+                src.playOnAwake = false;
+                src.Stop();
+                src.enabled = false;
+                return;
+            }
             src.playOnAwake = true;
             src.loop = true;
             src.spatialBlend = 0f;
@@ -94,6 +104,11 @@ namespace HapticLens
         {
             lock (_lock)
             {
+                if (!audible)
+                {
+                    System.Array.Clear(data, 0, data.Length);
+                    return;
+                }
                 int frames = data.Length / channels;
                 for (int i = 0; i < frames; i++)
                 {

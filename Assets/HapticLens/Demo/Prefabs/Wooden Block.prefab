@@ -14,6 +14,7 @@ GameObject:
   - component: {fileID: 8897341765173851318}
   - component: {fileID: 6982467172929045891}
   - component: {fileID: 2064317445789229153}
+  - component: {fileID: 4912582488178012676}
   m_Layer: 0
   m_Name: Wooden Block
   m_TagString: Untagged
@@ -82,6 +83,10 @@ MonoBehaviour:
   activation: 0
   affordanceNote: 'No moving parts: control condition. Any vibration comes only from
     how the block moves in the hand (most visible in Head View lens mode).'
+  actionAffordance: 
+  oneShotAction: 0
+  idleAffordance: 
+  material: 4
   gripPoint: {fileID: 5753661582285231755}
   focusRegion: {fileID: 0}
   focusRadius: 0.05
@@ -227,7 +232,7 @@ MonoBehaviour:
   m_StartingSingleGrabTransformers: []
   m_StartingMultipleGrabTransformers: []
   m_AddDefaultGrabTransformers: 1
-  m_FarAttachMode: 0
+  m_FarAttachMode: 1
   m_LimitLinearVelocity: 0
   m_LimitAngularVelocity: 0
   m_MaxLinearVelocityDelta: 10
@@ -245,6 +250,28 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: HapticLens.Runtime::HapticLens.XRIGrabBridge
   analogTrigger: 1
+  pullToHand: 1
+--- !u!114 &4912582488178012676
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2012632666804594354}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 72514080778c18b4088e2dac2dc1ecdf, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: HapticLens.Runtime::HapticLens.ContactHook
+  impulseForFull: 0.6
+  minImpulse: 0.01
+  responseExponent: 0.5
+  cooldown: 0.04
+  detectWhileKinematic: 1
+  contactLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  frequencyHz: 0
 --- !u!1 &4363439718846838661
 GameObject:
   m_ObjectHideFlags: 0

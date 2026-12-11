@@ -24,3 +24,6 @@
 # Validation outputs
 Tools/validation/out*/
 __pycache__/
+
+# Secrets
+.env

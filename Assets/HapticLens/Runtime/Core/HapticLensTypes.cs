@@ -206,6 +206,149 @@ namespace HapticLens
         [Range(0f, 2f)] public float outputGain = 1f;
     }
 
+    /// <summary>
+    /// Removal of the motion the hand gives the held object (and the head gives the image). A held object is rigid,
+    /// so that motion is an affine field over the image: translation, rotation (growing linearly with the distance
+    /// from the hand), scale and shear. It is fitted to the phase-based motion field every frame and subtracted;
+    /// what is left is the object's own motion (moving parts, particles, deformation). Pure image processing: no
+    /// tracking data, engine events or object knowledge.
+    /// </summary>
+    [Serializable]
+    public class RigidMotionSettings
+    {
+        [Tooltip("Fit and subtract the rigid field. Off by default: with the object-centred cameras (MultiView) the " +
+                 "rigid motion is already removed by the camera, so it made no perceptible difference. Off = no fit runs.")]
+        public bool enabled = false;
+        [Tooltip("Fit passes: 1 = weighted least squares, each further pass is a robust (Cauchy) refit that " +
+                 "down-weights pixels the previous fit could not explain, so a small moving part does not pull the fit.")]
+        [Range(1, 4)] public int passes = 3;
+        [Tooltip("Cauchy scale of the robust passes, in units of the previous pass's residual rms. Smaller = a moving " +
+                 "part is excluded from the fit sooner.")]
+        [Range(0.5f, 5f)] public float robustScale = 1.5f;
+        [Tooltip("Share of the fitted rigid field that is subtracted.")]
+        [Range(0f, 1f)] public float strength = 1f;
+    }
+
+    /// <summary>
+    /// Event layer (from the screen only): a frame whose raw motion signal jumps above its recent mean by
+    /// <see cref="thresholdSd"/> standard deviations fires a short, strong, exponentially decaying burst on top of the
+    /// normalised continuous vibration (output = max(continuous, burst)). Follows the motion-effect literature
+    /// (Gongora WHC'17: 2 SD bumps -> decaying burst; 4D effects: moving mean + 1.645 SD; Yun CHI'21: event + continuous
+    /// layers beat either alone) and fixes the min-max normalisation's known miss of small events after a big peak.
+    /// </summary>
+    [Serializable]
+    public class EventLayerSettings
+    {
+        [Tooltip("Play the bursts (B button). Off = events are still detected and shown, not played.")]
+        public bool enabled = false;
+        [Tooltip("History of the raw signal the threshold is computed from, s.")]
+        [Range(0.3f, 5f)] public float windowSec = 1f;
+        [Tooltip("Burst when raw > mean + thresholdSd x SD of the window.")]
+        [Range(1f, 5f)] public float thresholdSd = 2f;
+        [Tooltip("... and raw > mean x this (a jump, not noise around a flat level).")]
+        [Range(1f, 5f)] public float minRiseRatio = 1.5f;
+        [Tooltip("... and raw above this absolute level (raw motion-field units, see the panel's Raw row).")]
+        [Min(0f)] public float minRaw = 0.2f;
+        [Tooltip("Lower bound of the SD, so a very still history does not make noise an event.")]
+        [Min(1e-4f)] public float minSd = 0.05f;
+        [Tooltip("No new burst within this time after one, s.")]
+        [Range(0.05f, 1f)] public float refractorySec = 0.15f;
+        [Tooltip("Burst amplitude at its onset (0..1).")]
+        [Range(0f, 1f)] public float amplitude = 1f;
+        [Tooltip("Time constant of the burst's exponential decay, s (Gongora: e^-20t = 0.05 s).")]
+        [Range(0.01f, 0.5f)] public float decaySec = 0.06f;
+    }
+
+    /// <summary>
+    /// Carrier base frequency from the held object's material and its own properties (size, functional part, mass),
+    /// see <see cref="MaterialCarrier"/>. It replaces only HapticLens' fixed 220 Hz base: the sent frequency is
+    /// base + frequencySpanHz x derivative (clamped), the variable part of create_hap_signal unchanged. Sent to the
+    /// controller only while on and only for objects with a known material (otherwise the runtime default plays).
+    /// </summary>
+    [Serializable]
+    public class CarrierSettings
+    {
+        [Tooltip("Send the material + object carrier (B button). Off = runtime default frequency.")]
+        public bool enabled = false;
+        [Tooltip("Stiffness of the grasping hand, N/m (body mode).")]
+        [Min(1f)] public float handStiffness = 20000f;
+        [Tooltip("Effective mass of the finger and palm tissue that moves with the object, kg (body mode).")]
+        [Min(0f)] public float handMass = 0.1f;
+        [Tooltip("Functional part size / object size at or below which the part rings on its own (pure part mode); " +
+                 "a part as big as the object is pure body mode.")]
+        [Range(0.01f, 0.99f)] public float smallPartRatio = 0.15f;
+        [Tooltip("Loss factor at which a material has no part mode left (everything is body mode).")]
+        [Range(0.01f, 1f)] public float dampingSaturation = 0.3f;
+        [Tooltip("Part-mode physical range (Hz) mapped log-linearly onto partCarrier.")]
+        public Vector2 partPhysical = new Vector2(500f, 5e4f);
+        [Tooltip("Carrier range of the part mode, Hz.")]
+        public Vector2 partCarrier = new Vector2(90f, 300f);
+        [Tooltip("Body-mode physical range (Hz) mapped log-linearly onto bodyCarrier.")]
+        public Vector2 bodyPhysical = new Vector2(15f, 60f);
+        [Tooltip("Carrier range of the body mode, Hz.")]
+        public Vector2 bodyCarrier = new Vector2(55f, 130f);
+    }
+
+    /// <summary>
+    /// One fixed scale for every object instead of HapticLens' per-clip min-max normalisation (here two sliding
+    /// windows, 10 s motion + 4 s envelope, which bring every object to full range and erase the differences between
+    /// objects and events). The object-centred cameras fit their field of view to the object, so the motion is in
+    /// units of the object's size, and phase does not depend on brightness or contrast: one range per camera maps
+    /// the raw signal to 0..1 for all objects (signal = raw / range, envelope = signal x absoluteGain).
+    /// </summary>
+    [Serializable]
+    public class GlobalScaleSettings
+    {
+        [Tooltip("Global scale (B button). Off = per-object sliding min-max normalisation (HapticLens).")]
+        public bool enabled = false;
+        [Tooltip("Raw signal that gives full vibration, per camera (motion-field units; see the panel's session p99, " +
+                 "or the controller's context menu 'Set Global Range From Session').")]
+        [Min(0.01f)] public float multiView = 4f;
+        [Min(0.01f)] public float objectView = 4f;
+        [Min(0.01f)] public float eyeView = 4f;
+        [Min(0.01f)] public float otherCameras = 4f;
+
+        public float RangeFor(LensMode m) =>
+            m == LensMode.MultiView ? multiView : m == LensMode.ObjectCentered ? objectView
+            : m == LensMode.HeadView ? eyeView : otherCameras;
+
+        public void SetRange(LensMode m, float v)
+        {
+            v = Mathf.Max(0.01f, v);
+            if (m == LensMode.MultiView) multiView = v;
+            else if (m == LensMode.ObjectCentered) objectView = v;
+            else if (m == LensMode.HeadView) eyeView = v;
+            else otherCameras = v;
+        }
+    }
+
+    /// <summary>
+    /// Lever (moment) gain: the same motion far from the hand loads the wrist more. The GPU measures where the motion
+    /// happens: ratio = energy-weighted image distance from the grip point / mean distance over the object (1 = spread
+    /// like the object, 2 = at the far end, 0.5 = at the hand). After the min-max normalisation (which would cancel any
+    /// weighting of the field itself) the output is
+    ///   amplitude = envelope x headroom x clamp(ratio^exponent, minGain, maxGain)    (Baseline: gain 1)
+    /// so with headroom 0.5 and maxGain 2 the far end reaches the full range, Baseline sits at half, the hand at a quarter.
+    /// Uses only the grip point's position in the image.
+    /// </summary>
+    [Serializable]
+    public class LeverSettings
+    {
+        [Tooltip("Apply the gain (B button). Off = Baseline: gain 1; the ratio is still measured and shown.")]
+        public bool enabled = false;
+        [Tooltip("Output level of gain 1, in both conditions, so the gain has room up to the full range.")]
+        [Range(0.1f, 1f)] public float headroom = 0.5f;
+        [Tooltip("gain = ratio^exponent (1 = proportional to the lever arm; 2 = steeper, so the ratios of real objects, " +
+                 "mostly 0.8 ... 1.4, become distinguishable).")]
+        [Range(0f, 3f)] public float exponent = 2f;
+        [Range(0.05f, 1f)] public float minGain = 0.5f;
+        [Range(1f, 4f)] public float maxGain = 2f;
+        [Tooltip("Time constant of the ratio smoothing, s.")]
+        [Range(0f, 1f)] public float smoothingSec = 0.1f;
+        [Tooltip("Upper clamp of r / mean r per pixel (far tips of long objects).")]
+        [Range(1f, 10f)] public float pixelCap = 4f;
+    }
+
     /// <summary>One synthesised haptic update (one analysis frame).</summary>
     public struct HapticFrame
     {
@@ -222,6 +365,8 @@ namespace HapticLens
         public float derivative;
         /// <summary>Carrier frequency, Hz.</summary>
         public float frequencyHz;
+        /// <summary>Send <see cref="frequencyHz"/> to the controller (material carrier); otherwise outputs use their own setting.</summary>
+        public bool sendFrequency;
         /// <summary>Final amplitude after gate and gain, [0, 1].</summary>
         public float amplitude;
 
@@ -234,9 +379,14 @@ namespace HapticLens
         public float sumMag, maxMag, minMag, roiCount;
         public float roiSumMag, roiSumMag2, roiSumClip, roiSumClip2;
         public float roiSumNx, roiSumNy, sumNx, sumNy;
+        /// <summary>Rigid fit (computed before the subtraction): share of the field energy it explains, rms of the
+        /// rigid part, rms of what is left.</summary>
+        public float rigidShare, rigidRms, residualRms;
+        /// <summary>Energy-weighted distance of the motion from the grip point / mean distance over the object.</summary>
+        public float leverRatio;
         public int pixelCount;
 
-        public const int FloatCount = 12;
+        public const int FloatCount = 16;
 
         public static MotionStats FromArray(float[] a, int pixelCount)
         {
@@ -245,6 +395,10 @@ namespace HapticLens
                 sumMag = a[0], maxMag = a[1], minMag = a[2], roiCount = a[3],
                 roiSumMag = a[4], roiSumMag2 = a[5], roiSumClip = a[6], roiSumClip2 = a[7],
                 roiSumNx = a[8], roiSumNy = a[9], sumNx = a[10], sumNy = a[11],
+                rigidShare = a.Length > 12 ? a[12] : 0f,
+                rigidRms = a.Length > 13 ? a[13] : 0f,
+                residualRms = a.Length > 14 ? a[14] : 0f,
+                leverRatio = a.Length > 15 && a[15] > 0f ? a[15] : 1f,
                 pixelCount = pixelCount,
             };
         }

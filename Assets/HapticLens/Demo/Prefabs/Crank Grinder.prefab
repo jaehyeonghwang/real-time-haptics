@@ -48,6 +48,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: HapticLens.Demo::HapticLens.Demo.SpinOnActivate
   runWhenNotHeld: 0
+  reportEngineEvents: 1
   localAxis: {x: 0, y: 1, z: 0}
   maxRevPerSec: 1.2
   idleRevPerSec: 0
@@ -157,6 +158,8 @@ GameObject:
   - component: {fileID: 7595346579232215766}
   - component: {fileID: 8843650273473138572}
   - component: {fileID: 4998158480057399096}
+  - component: {fileID: 49337655865488279}
+  - component: {fileID: 5623883278198867537}
   m_Layer: 0
   m_Name: Crank Grinder
   m_TagString: Untagged
@@ -227,6 +230,10 @@ MonoBehaviour:
   activation: 4
   affordanceNote: Boxy body is held in one hand while the crank on top invites a
     turning motion (hold the trigger to turn it).
+  actionAffordance: 
+  oneShotAction: 0
+  idleAffordance: 
+  material: 4
   gripPoint: {fileID: 3069325682532784558}
   focusRegion: {fileID: 7963705200429885988}
   focusRadius: 0.08
@@ -372,7 +379,7 @@ MonoBehaviour:
   m_StartingSingleGrabTransformers: []
   m_StartingMultipleGrabTransformers: []
   m_AddDefaultGrabTransformers: 1
-  m_FarAttachMode: 0
+  m_FarAttachMode: 1
   m_LimitLinearVelocity: 0
   m_LimitAngularVelocity: 0
   m_MaxLinearVelocityDelta: 10
@@ -390,6 +397,42 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: HapticLens.Runtime::HapticLens.XRIGrabBridge
   analogTrigger: 1
+  pullToHand: 1
+--- !u!114 &49337655865488279
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2552266381237361184}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 72514080778c18b4088e2dac2dc1ecdf, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: HapticLens.Runtime::HapticLens.ContactHook
+  impulseForFull: 0.6
+  minImpulse: 0.01
+  responseExponent: 0.5
+  cooldown: 0.04
+  detectWhileKinematic: 1
+  contactLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  frequencyHz: 0
+--- !u!114 &5623883278198867537
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2552266381237361184}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a587396857425644095f5ba37cd353cb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: HapticLens.Runtime::HapticLens.ActivationHook
+  threshold: 0.05
+  frequencyHz: 0
 --- !u!1 &6039898337528588560
 GameObject:
   m_ObjectHideFlags: 0
@@ -637,6 +680,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: HapticLens.Demo::HapticLens.Demo.OscillateOnActivate
   runWhenNotHeld: 0
+  reportEngineEvents: 1
   drive: 0
   frequencyHz: 7
   positionAmplitude: {x: 0, y: 0, z: 0}

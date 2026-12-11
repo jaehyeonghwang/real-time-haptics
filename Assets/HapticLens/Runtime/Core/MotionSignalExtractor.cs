@@ -17,6 +17,8 @@ namespace HapticLens
         public float WindowMin { get; private set; }
         public float WindowMax { get; private set; }
         public float Range { get; private set; } = 1f;
+        /// <summary>Signal of the last frame before the division by the range (motion-field units).</summary>
+        public float LastRaw { get; private set; }
 
         // Noise-floor calibration
         bool _calibrating;
@@ -41,8 +43,10 @@ namespace HapticLens
             _calibrationPeak = 0f;
         }
 
+        /// <param name="fixedRange">&gt; 0: divide by this fixed range (one scale for every object, no min offset)
+        /// instead of the sliding min-max window.</param>
         /// <returns>True when a calibration has just finished (see LastCalibrationPeak).</returns>
-        public bool Process(in MotionStats s, ExtractionSettings x, double time, out float signal)
+        public bool Process(in MotionStats s, ExtractionSettings x, double time, out float signal, float fixedRange = 0f)
         {
             bool calibrationDone = false;
             if (_calibrating)
@@ -64,12 +68,14 @@ namespace HapticLens
             if (s.roiCount < 1f)
             {
                 signal = 0f;
+                LastRaw = 0f;
                 return calibrationDone;
             }
 
+            bool fixedScale = fixedRange > 0f;
             float cnt = s.roiCount;
-            float g = WindowMin;
-            float r = Range;
+            float g = fixedScale ? 0f : WindowMin;
+            float r = 1f; // every formula below is linear in 1 / range: compute the raw value, divide at the end
 
             if (x.useAngleExtraction)
             {
@@ -102,7 +108,8 @@ namespace HapticLens
                     : (s.roiSumMag / cnt - g) / r;
             }
 
-            signal = Mathf.Clamp(signal, 0f, 1f);
+            LastRaw = Mathf.Max(0f, signal);
+            signal = Mathf.Clamp(signal / (fixedScale ? fixedRange : Range), 0f, 1f);
             return calibrationDone;
         }
     }

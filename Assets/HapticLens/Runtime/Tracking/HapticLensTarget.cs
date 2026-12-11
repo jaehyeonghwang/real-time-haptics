@@ -38,6 +38,18 @@ namespace HapticLens
         public GraspType grasp = GraspType.PowerGrip;
         public ActivationType activation = ActivationType.None;
         [TextArea(2, 4)] public string affordanceNote;
+        [Tooltip("Afford2Hap affordance (taxonomy name, e.g. Turn on, Press, Shake, Hit, Rotate) of the object's " +
+                 "action, looked up by the affordance gate while the action happens. Empty = from the activation " +
+                 "type: Trigger -> Turn on, Shake -> Shake, Strike -> Hit, Crank -> Rotate, Autonomous -> Press.")]
+        public string actionAffordance = "";
+        [Tooltip("The action is one event per trigger pull (a shot), not a state that lasts while the trigger is " +
+                 "held: it is labelled for the synth's tail window after each pull.")]
+        public bool oneShotAction = false;
+        [Tooltip("Afford2Hap affordance while the object is held and nothing else happens. Empty = the synth's " +
+                 "default (Hold). E.g. Aim for a pistol.")]
+        public string idleAffordance = "";
+        [Tooltip("What the object is made of: sets the material-aware carrier frequency (with the object's size and mass).")]
+        public HapticMaterial material = HapticMaterial.Unknown;
 
         [Tooltip("Where the hand holds the object. +Z = controller forward, +Y = controller up. " +
                  "Used as the attach transform of the grab interactable.")]
@@ -54,6 +66,27 @@ namespace HapticLens
         [Header("Runtime state (read only)")]
         [SerializeField, Range(0f, 1f)] float _activation;
         [SerializeField] HapticHand _heldBy;
+
+        /// <summary>Afford2Hap affordance of the object's action (see <see cref="actionAffordance"/>), null for none.</summary>
+        public string ActionAffordance
+        {
+            get
+            {
+                if (!string.IsNullOrWhiteSpace(actionAffordance)) return actionAffordance.Trim();
+                switch (activation)
+                {
+                    case ActivationType.Trigger: return "Turn on";
+                    case ActivationType.Shake: return "Shake";
+                    case ActivationType.Strike: return "Hit";
+                    case ActivationType.Crank: return "Rotate";
+                    case ActivationType.Autonomous: return "Press";
+                    default: return null;
+                }
+            }
+        }
+
+        /// <summary>Affordance while held with nothing else happening, or null for the synth's default.</summary>
+        public string IdleAffordance => string.IsNullOrWhiteSpace(idleAffordance) ? null : idleAffordance.Trim();
 
         public float Activation => _activation;
         public HapticHand HeldBy => _heldBy;
@@ -93,6 +126,21 @@ namespace HapticLens
         }
 
         public Vector3 ObjectCenterWorld => transform.TransformPoint(_localCenter);
+        Rigidbody _body;
+        /// <summary>Mass of the object's rigidbody (0.3 kg if it has none).</summary>
+        public float Mass
+        {
+            get
+            {
+                if (_body == null) _body = GetComponent<Rigidbody>();
+                return _body != null ? _body.mass : 0.3f;
+            }
+        }
+
+        /// <summary>Size of the functional part (focus region diameter, capped at the object size; the whole object if none), m.</summary>
+        public float FunctionalPartSizeWorld => focusRegion != null
+            ? Mathf.Min(2f * focusRadius, 2f * ObjectRadiusWorld) : 2f * ObjectRadiusWorld;
+
         public float ObjectRadiusWorld => _localRadius * MaxAbs(transform.lossyScale);
 
         public Vector3 FocusCenterWorld => focusRegion != null ? focusRegion.position : ObjectCenterWorld;

@@ -26,10 +26,12 @@ namespace HapticLens
             _prevSignal = 0f;
         }
 
-        public HapticFrame Push(float signal, double time, float analysisRate, SynthesisSettings s)
+        /// <param name="forceAbsolute">Use the Absolute envelope (signal x absoluteGain) whatever s.envelopeMode says
+        /// (global scale: the signal is already on one fixed scale for every object).</param>
+        public HapticFrame Push(float signal, double time, float analysisRate, SynthesisSettings s, bool forceAbsolute = false)
         {
             float envelope;
-            if (s.envelopeMode == EnvelopeMode.SlidingMinMax)
+            if (s.envelopeMode == EnvelopeMode.SlidingMinMax && !forceAbsolute)
             {
                 float hi = _max.Push(time, signal, s.envelopeWindowSec);
                 float lo = _min.Push(time, signal, s.envelopeWindowSec);

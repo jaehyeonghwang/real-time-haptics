@@ -42,7 +42,7 @@ namespace HapticLens
             _writer = new StreamWriter(CurrentPath, false, new UTF8Encoding(false), 1 << 16);
             _writer.WriteLine("kind,session,condition,tick,capture_time,deliver_time,latency_ms,object,grasp,activation_type," +
                               "activation,hand,roi_x,roi_y,roi_w,roi_h,frame_mean,frame_max,frame_min,roi_mean,norm_min,norm_range," +
-                              "signal,envelope,derivative,frequency_hz,amplitude,note");
+                              "signal,envelope,derivative,frequency_hz,amplitude,note,rigid_removed,rigid_share,rigid_rms,residual_rms,lever_on,lever_ratio,lever_gain,global_scale,raw_signal,events_on,event_fired,event_z,carrier_on,material,object_size_m,part_size_m,mass_kg,part_hz,body_hz,body_weight,part_carrier_hz,body_carrier_hz,carrier_hz,base_sent_hz");
             Debug.Log($"[HapticLens] Recording to {CurrentPath}");
         }
 
@@ -56,7 +56,9 @@ namespace HapticLens
         }
 
         public void LogFrame(in HapticFrame f, in MotionStats s, RectInt roi, MotionSignalExtractor x, HapticLensTarget target,
-            string note = "")
+            string note = "", bool rigidRemoved = false, bool leverOn = false, float leverRatio = 1f, float leverGain = 1f,
+            bool globalScale = false, float rawSignal = 0f, bool eventsOn = false, bool eventFired = false, float eventZ = 0f,
+            bool carrierOn = false, string material = "", MaterialCarrier.Result mat = default, float sentHz = 0f)
         {
             if (_writer == null) return;
             _sb.Clear();
@@ -77,7 +79,17 @@ namespace HapticLens
             _sb.Append(F(x.WindowMin)).Append(',').Append(F(x.Range)).Append(',');
             _sb.Append(F(f.signal)).Append(',').Append(F(f.envelope)).Append(',').Append(F(f.derivative)).Append(',');
             _sb.Append(F(f.frequencyHz)).Append(',').Append(F(f.amplitude)).Append(',');
-            _sb.Append(Csv(note));
+            _sb.Append(Csv(note)).Append(',');
+            // rigid fit of the first view, measured before the subtraction (so also in the raw condition)
+            _sb.Append(rigidRemoved ? '1' : '0').Append(',');
+            _sb.Append(F(s.rigidShare)).Append(',').Append(F(s.rigidRms)).Append(',').Append(F(s.residualRms)).Append(',');
+            _sb.Append(leverOn ? '1' : '0').Append(',').Append(F(leverRatio)).Append(',').Append(F(leverGain)).Append(',');
+            _sb.Append(globalScale ? '1' : '0').Append(',').Append(F(rawSignal)).Append(',');
+            _sb.Append(eventsOn ? '1' : '0').Append(',').Append(eventFired ? '1' : '0').Append(',').Append(F(eventZ)).Append(',');
+            _sb.Append(carrierOn ? '1' : '0').Append(',').Append(material)
+               .Append(',').Append(F(mat.objectSizeM)).Append(',').Append(F(mat.partSizeM)).Append(',').Append(F(mat.massKg))
+               .Append(',').Append(F(mat.partHz)).Append(',').Append(F(mat.bodyHz)).Append(',').Append(F(mat.bodyWeight))
+               .Append(',').Append(F(mat.partCarrierHz)).Append(',').Append(F(mat.bodyCarrierHz)).Append(',').Append(F(mat.carrierHz)).Append(',').Append(F(sentHz));
             _writer.WriteLine(_sb.ToString());
         }
 

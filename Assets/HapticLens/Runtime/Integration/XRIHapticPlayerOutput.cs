@@ -104,7 +104,8 @@ namespace HapticLens
             _lastAmp = amp;
 
             if (player != null && player.isActiveAndEnabled &&
-                player.SendHapticImpulse(amp, amp > 0f ? duration : 0.001f, sendCarrierFrequency ? frame.frequencyHz : 0f))
+                player.SendHapticImpulse(amp, amp > 0f ? duration : 0.001f,
+                    sendCarrierFrequency || frame.sendFrequency ? frame.frequencyHz : 0f))
             {
                 _lastRoute = $"{hand} (XRI)";
                 return;

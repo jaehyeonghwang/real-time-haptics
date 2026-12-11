@@ -1,0 +1,601 @@
+{
+ "source": "Afford2Hap Exp. 1 (anonymised responses), 434 object-affordance pairs x 16 raters",
+ "vibOnRule": "vib_rate >= 0.5 (at least 8 of 16 raters)",
+ "amplitudeIfOn": "mean intensity (weak 0.5, strong 1.5; 1 = no gate) of the raters who wanted vibration and chose an intensity",
+ "affordances": [
+  {
+   "name": "Activate",
+   "nItems": 6,
+   "n": 96,
+   "vibRate": 0.8021,
+   "vibOn": true,
+   "amplitudeIfOn": 0.9062,
+   "pStrong": 0.4062
+  },
+  {
+   "name": "Aim",
+   "nItems": 4,
+   "n": 64,
+   "vibRate": 0.3125,
+   "vibOn": false,
+   "amplitudeIfOn": 0.8,
+   "pStrong": 0.3
+  },
+  {
+   "name": "Bite",
+   "nItems": 4,
+   "n": 64,
+   "vibRate": 0.4688,
+   "vibOn": false,
+   "amplitudeIfOn": 0.5333,
+   "pStrong": 0.0333
+  },
+  {
+   "name": "Block",
+   "nItems": 6,
+   "n": 96,
+   "vibRate": 0.7604,
+   "vibOn": true,
+   "amplitudeIfOn": 1.2727,
+   "pStrong": 0.7727
+  },
+  {
+   "name": "Blow",
+   "nItems": 3,
+   "n": 48,
+   "vibRate": 0.75,
+   "vibOn": true,
+   "amplitudeIfOn": 0.7,
+   "pStrong": 0.2
+  },
+  {
+   "name": "Brush",
+   "nItems": 1,
+   "n": 16,
+   "vibRate": 0.9375,
+   "vibOn": true,
+   "amplitudeIfOn": 0.7,
+   "pStrong": 0.2
+  },
+  {
+   "name": "Burn",
+   "nItems": 3,
+   "n": 48,
+   "vibRate": 0.5417,
+   "vibOn": true,
+   "amplitudeIfOn": 0.6538,
+   "pStrong": 0.1538
+  },
+  {
+   "name": "Close",
+   "nItems": 9,
+   "n": 144,
+   "vibRate": 0.6111,
+   "vibOn": true,
+   "amplitudeIfOn": 0.6084,
+   "pStrong": 0.1084
+  },
+  {
+   "name": "Cover",
+   "nItems": 3,
+   "n": 48,
+   "vibRate": 0.3958,
+   "vibOn": false,
+   "amplitudeIfOn": 0.5526,
+   "pStrong": 0.0526
+  },
+  {
+   "name": "Detach",
+   "nItems": 2,
+   "n": 32,
+   "vibRate": 0.6562,
+   "vibOn": true,
+   "amplitudeIfOn": 0.7,
+   "pStrong": 0.2
+  },
+  {
+   "name": "Dig",
+   "nItems": 3,
+   "n": 48,
+   "vibRate": 0.6458,
+   "vibOn": true,
+   "amplitudeIfOn": 0.7593,
+   "pStrong": 0.2593
+  },
+  {
+   "name": "Dispense",
+   "nItems": 4,
+   "n": 64,
+   "vibRate": 0.75,
+   "vibOn": true,
+   "amplitudeIfOn": 0.6702,
+   "pStrong": 0.1702
+  },
+  {
+   "name": "Draw",
+   "nItems": 3,
+   "n": 48,
+   "vibRate": 0.7083,
+   "vibOn": true,
+   "amplitudeIfOn": 0.5625,
+   "pStrong": 0.0625
+  },
+  {
+   "name": "Drink",
+   "nItems": 7,
+   "n": 240,
+   "vibRate": 0.4292,
+   "vibOn": false,
+   "amplitudeIfOn": 0.522,
+   "pStrong": 0.022
+  },
+  {
+   "name": "Drink through",
+   "nItems": 4,
+   "n": 192,
+   "vibRate": 0.5104,
+   "vibOn": true,
+   "amplitudeIfOn": 0.5211,
+   "pStrong": 0.0211
+  },
+  {
+   "name": "Eat",
+   "nItems": 24,
+   "n": 384,
+   "vibRate": 0.4141,
+   "vibOn": false,
+   "amplitudeIfOn": 0.542,
+   "pStrong": 0.042
+  },
+  {
+   "name": "Empty",
+   "nItems": 1,
+   "n": 16,
+   "vibRate": 0.6875,
+   "vibOn": true,
+   "amplitudeIfOn": 0.5,
+   "pStrong": 0.0
+  },
+  {
+   "name": "Erase",
+   "nItems": 1,
+   "n": 16,
+   "vibRate": 0.9375,
+   "vibOn": true,
+   "amplitudeIfOn": 0.7857,
+   "pStrong": 0.2857
+  },
+  {
+   "name": "Extend",
+   "nItems": 2,
+   "n": 32,
+   "vibRate": 0.6875,
+   "vibOn": true,
+   "amplitudeIfOn": 0.6364,
+   "pStrong": 0.1364
+  },
+  {
+   "name": "Extract",
+   "nItems": 8,
+   "n": 128,
+   "vibRate": 0.6875,
+   "vibOn": true,
+   "amplitudeIfOn": 0.9762,
+   "pStrong": 0.4762
+  },
+  {
+   "name": "File / abrade",
+   "nItems": 5,
+   "n": 80,
+   "vibRate": 0.9125,
+   "vibOn": true,
+   "amplitudeIfOn": 1.1765,
+   "pStrong": 0.6765
+  },
+  {
+   "name": "Fire",
+   "nItems": 6,
+   "n": 96,
+   "vibRate": 0.8438,
+   "vibOn": true,
+   "amplitudeIfOn": 1.1795,
+   "pStrong": 0.6795
+  },
+  {
+   "name": "Fit",
+   "nItems": 2,
+   "n": 32,
+   "vibRate": 0.6875,
+   "vibOn": true,
+   "amplitudeIfOn": 0.6818,
+   "pStrong": 0.1818
+  },
+  {
+   "name": "Flatten",
+   "nItems": 12,
+   "n": 192,
+   "vibRate": 0.776,
+   "vibOn": true,
+   "amplitudeIfOn": 0.656,
+   "pStrong": 0.156
+  },
+  {
+   "name": "Grasp",
+   "nItems": 4,
+   "n": 64,
+   "vibRate": 0.3125,
+   "vibOn": false,
+   "amplitudeIfOn": 0.5556,
+   "pStrong": 0.0556
+  },
+  {
+   "name": "Hang",
+   "nItems": 2,
+   "n": 32,
+   "vibRate": 0.5625,
+   "vibOn": true,
+   "amplitudeIfOn": 0.5588,
+   "pStrong": 0.0588
+  },
+  {
+   "name": "Hit",
+   "nItems": 12,
+   "n": 192,
+   "vibRate": 0.8073,
+   "vibOn": true,
+   "amplitudeIfOn": 1.1133,
+   "pStrong": 0.6133
+  },
+  {
+   "name": "Hold",
+   "nItems": 7,
+   "n": 176,
+   "vibRate": 0.3693,
+   "vibOn": false,
+   "amplitudeIfOn": 0.5656,
+   "pStrong": 0.0656
+  },
+  {
+   "name": "Insert",
+   "nItems": 5,
+   "n": 80,
+   "vibRate": 0.675,
+   "vibOn": true,
+   "amplitudeIfOn": 0.7264,
+   "pStrong": 0.2264
+  },
+  {
+   "name": "Load / fill",
+   "nItems": 5,
+   "n": 80,
+   "vibRate": 0.55,
+   "vibOn": true,
+   "amplitudeIfOn": 0.5513,
+   "pStrong": 0.0513
+  },
+  {
+   "name": "Lock",
+   "nItems": 3,
+   "n": 48,
+   "vibRate": 0.5833,
+   "vibOn": true,
+   "amplitudeIfOn": 0.6538,
+   "pStrong": 0.1538
+  },
+  {
+   "name": "Mix",
+   "nItems": 16,
+   "n": 512,
+   "vibRate": 0.8027,
+   "vibOn": true,
+   "amplitudeIfOn": 0.6553,
+   "pStrong": 0.1553
+  },
+  {
+   "name": "Open with tool",
+   "nItems": 6,
+   "n": 96,
+   "vibRate": 0.75,
+   "vibOn": true,
+   "amplitudeIfOn": 0.9058,
+   "pStrong": 0.4058
+  },
+  {
+   "name": "Paint",
+   "nItems": 2,
+   "n": 32,
+   "vibRate": 0.7188,
+   "vibOn": true,
+   "amplitudeIfOn": 0.5909,
+   "pStrong": 0.0909
+  },
+  {
+   "name": "Pierce",
+   "nItems": 4,
+   "n": 64,
+   "vibRate": 0.625,
+   "vibOn": true,
+   "amplitudeIfOn": 0.7857,
+   "pStrong": 0.2857
+  },
+  {
+   "name": "Pinch",
+   "nItems": 1,
+   "n": 16,
+   "vibRate": 0.5625,
+   "vibOn": true,
+   "amplitudeIfOn": 0.6111,
+   "pStrong": 0.1111
+  },
+  {
+   "name": "Place down",
+   "nItems": 12,
+   "n": 272,
+   "vibRate": 0.5037,
+   "vibOn": true,
+   "amplitudeIfOn": 0.6508,
+   "pStrong": 0.1508
+  },
+  {
+   "name": "Plug",
+   "nItems": 1,
+   "n": 16,
+   "vibRate": 0.375,
+   "vibOn": false,
+   "amplitudeIfOn": 0.5,
+   "pStrong": 0.0
+  },
+  {
+   "name": "Pour",
+   "nItems": 6,
+   "n": 224,
+   "vibRate": 0.5759,
+   "vibOn": true,
+   "amplitudeIfOn": 0.575,
+   "pStrong": 0.075
+  },
+  {
+   "name": "Press",
+   "nItems": 3,
+   "n": 48,
+   "vibRate": 0.7708,
+   "vibOn": true,
+   "amplitudeIfOn": 0.6389,
+   "pStrong": 0.1389
+  },
+  {
+   "name": "Pull",
+   "nItems": 8,
+   "n": 128,
+   "vibRate": 0.7344,
+   "vibOn": true,
+   "amplitudeIfOn": 0.825,
+   "pStrong": 0.325
+  },
+  {
+   "name": "Pump",
+   "nItems": 3,
+   "n": 48,
+   "vibRate": 0.6875,
+   "vibOn": true,
+   "amplitudeIfOn": 0.7903,
+   "pStrong": 0.2903
+  },
+  {
+   "name": "Push",
+   "nItems": 22,
+   "n": 352,
+   "vibRate": 0.6506,
+   "vibOn": true,
+   "amplitudeIfOn": 0.6902,
+   "pStrong": 0.1902
+  },
+  {
+   "name": "Release",
+   "nItems": 12,
+   "n": 272,
+   "vibRate": 0.5331,
+   "vibOn": true,
+   "amplitudeIfOn": 0.6387,
+   "pStrong": 0.1387
+  },
+  {
+   "name": "Remove",
+   "nItems": 3,
+   "n": 48,
+   "vibRate": 0.7917,
+   "vibOn": true,
+   "amplitudeIfOn": 0.6622,
+   "pStrong": 0.1622
+  },
+  {
+   "name": "Roll",
+   "nItems": 4,
+   "n": 64,
+   "vibRate": 0.6562,
+   "vibOn": true,
+   "amplitudeIfOn": 0.6538,
+   "pStrong": 0.1538
+  },
+  {
+   "name": "Rotate",
+   "nItems": 9,
+   "n": 144,
+   "vibRate": 0.7153,
+   "vibOn": true,
+   "amplitudeIfOn": 0.6398,
+   "pStrong": 0.1398
+  },
+  {
+   "name": "Rub",
+   "nItems": 10,
+   "n": 160,
+   "vibRate": 0.8625,
+   "vibOn": true,
+   "amplitudeIfOn": 0.6579,
+   "pStrong": 0.1579
+  },
+  {
+   "name": "Scrape",
+   "nItems": 4,
+   "n": 64,
+   "vibRate": 0.9219,
+   "vibOn": true,
+   "amplitudeIfOn": 1.1078,
+   "pStrong": 0.6078
+  },
+  {
+   "name": "Seal",
+   "nItems": 1,
+   "n": 16,
+   "vibRate": 0.75,
+   "vibOn": true,
+   "amplitudeIfOn": 0.6818,
+   "pStrong": 0.1818
+  },
+  {
+   "name": "Shake",
+   "nItems": 10,
+   "n": 176,
+   "vibRate": 0.7841,
+   "vibOn": true,
+   "amplitudeIfOn": 0.8171,
+   "pStrong": 0.3171
+  },
+  {
+   "name": "Sow",
+   "nItems": 3,
+   "n": 48,
+   "vibRate": 0.6042,
+   "vibOn": true,
+   "amplitudeIfOn": 0.5741,
+   "pStrong": 0.0741
+  },
+  {
+   "name": "Spread",
+   "nItems": 16,
+   "n": 256,
+   "vibRate": 0.75,
+   "vibOn": true,
+   "amplitudeIfOn": 0.6359,
+   "pStrong": 0.1359
+  },
+  {
+   "name": "Sweep",
+   "nItems": 1,
+   "n": 16,
+   "vibRate": 0.8125,
+   "vibOn": true,
+   "amplitudeIfOn": 0.5,
+   "pStrong": 0.0
+  },
+  {
+   "name": "Tap",
+   "nItems": 7,
+   "n": 112,
+   "vibRate": 0.8125,
+   "vibOn": true,
+   "amplitudeIfOn": 0.7738,
+   "pStrong": 0.2738
+  },
+  {
+   "name": "Throw",
+   "nItems": 8,
+   "n": 144,
+   "vibRate": 0.4514,
+   "vibOn": false,
+   "amplitudeIfOn": 0.8333,
+   "pStrong": 0.3333
+  },
+  {
+   "name": "Tie",
+   "nItems": 1,
+   "n": 16,
+   "vibRate": 0.4375,
+   "vibOn": false,
+   "amplitudeIfOn": 0.5,
+   "pStrong": 0.0
+  },
+  {
+   "name": "Tighten",
+   "nItems": 1,
+   "n": 16,
+   "vibRate": 0.5625,
+   "vibOn": true,
+   "amplitudeIfOn": 0.5,
+   "pStrong": 0.0
+  },
+  {
+   "name": "Touch",
+   "nItems": 6,
+   "n": 96,
+   "vibRate": 0.5208,
+   "vibOn": true,
+   "amplitudeIfOn": 0.5417,
+   "pStrong": 0.0417
+  },
+  {
+   "name": "Touch / roll",
+   "nItems": 1,
+   "n": 16,
+   "vibRate": 0.75,
+   "vibOn": true,
+   "amplitudeIfOn": 0.9545,
+   "pStrong": 0.4545
+  },
+  {
+   "name": "Turn on",
+   "nItems": 6,
+   "n": 96,
+   "vibRate": 0.6979,
+   "vibOn": true,
+   "amplitudeIfOn": 0.9262,
+   "pStrong": 0.4262
+  },
+  {
+   "name": "Unfold",
+   "nItems": 4,
+   "n": 64,
+   "vibRate": 0.6875,
+   "vibOn": true,
+   "amplitudeIfOn": 0.6429,
+   "pStrong": 0.1429
+  },
+  {
+   "name": "Wear",
+   "nItems": 8,
+   "n": 128,
+   "vibRate": 0.4141,
+   "vibOn": false,
+   "amplitudeIfOn": 0.6,
+   "pStrong": 0.1
+  },
+  {
+   "name": "Wipe",
+   "nItems": 9,
+   "n": 144,
+   "vibRate": 0.7014,
+   "vibOn": true,
+   "amplitudeIfOn": 0.5303,
+   "pStrong": 0.0303
+  },
+  {
+   "name": "Wrap",
+   "nItems": 8,
+   "n": 128,
+   "vibRate": 0.5469,
+   "vibOn": true,
+   "amplitudeIfOn": 0.5758,
+   "pStrong": 0.0758
+  },
+  {
+   "name": "Write",
+   "nItems": 1,
+   "n": 16,
+   "vibRate": 0.625,
+   "vibOn": true,
+   "amplitudeIfOn": 0.6429,
+   "pStrong": 0.1429
+  }
+ ]
+}

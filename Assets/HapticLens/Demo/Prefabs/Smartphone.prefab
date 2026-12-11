@@ -104,6 +104,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: HapticLens.Demo::HapticLens.Demo.ScreenPlayback
   runWhenNotHeld: 0
+  reportEngineEvents: 1
   clip: {fileID: 0}
   width: 96
   height: 176
@@ -122,6 +123,8 @@ GameObject:
   - component: {fileID: 8192179970117759793}
   - component: {fileID: 5229290434033335247}
   - component: {fileID: 7631238192365245762}
+  - component: {fileID: 1137064720158888663}
+  - component: {fileID: 8649000337632448154}
   m_Layer: 0
   m_Name: Smartphone
   m_TagString: Untagged
@@ -191,6 +194,10 @@ MonoBehaviour:
   affordanceNote: Thin slab invites a precision grip with the screen toward you.
     It plays a clip by itself (HapticLens' original video case); the trigger pauses
     / resumes.
+  actionAffordance: 
+  oneShotAction: 0
+  idleAffordance: 
+  material: 2
   gripPoint: {fileID: 2215660840871945307}
   focusRegion: {fileID: 1328652192063069034}
   focusRadius: 0.06
@@ -336,7 +343,7 @@ MonoBehaviour:
   m_StartingSingleGrabTransformers: []
   m_StartingMultipleGrabTransformers: []
   m_AddDefaultGrabTransformers: 1
-  m_FarAttachMode: 0
+  m_FarAttachMode: 1
   m_LimitLinearVelocity: 0
   m_LimitAngularVelocity: 0
   m_MaxLinearVelocityDelta: 10
@@ -354,6 +361,42 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: HapticLens.Runtime::HapticLens.XRIGrabBridge
   analogTrigger: 1
+  pullToHand: 1
+--- !u!114 &1137064720158888663
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3362476113817445402}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 72514080778c18b4088e2dac2dc1ecdf, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: HapticLens.Runtime::HapticLens.ContactHook
+  impulseForFull: 0.6
+  minImpulse: 0.01
+  responseExponent: 0.5
+  cooldown: 0.04
+  detectWhileKinematic: 1
+  contactLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  frequencyHz: 0
+--- !u!114 &8649000337632448154
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3362476113817445402}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a587396857425644095f5ba37cd353cb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: HapticLens.Runtime::HapticLens.ActivationHook
+  threshold: 0.05
+  frequencyHz: 0
 --- !u!1 &3699292040333326652
 GameObject:
   m_ObjectHideFlags: 0
