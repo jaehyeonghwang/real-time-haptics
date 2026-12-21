@@ -6,8 +6,20 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
+    path: Assets/HapticLens/Scenarios/ExperimentLobby.unity
+    guid: c6d2da44af7f9504a8be7d5e78141d26
+  - enabled: 1
     path: Assets/HapticLens/Demo/HapticLensDemo.unity
     guid: 753cbdaabcf719048ba6f12cf98acbab
+  - enabled: 1
+    path: Assets/HapticLens/Scenarios/RailwaySite.unity
+    guid: 37b22bd77075dbc4083dd8c8312981af
+  - enabled: 1
+    path: Assets/HapticLens/Scenarios/ShootingRange.unity
+    guid: 1ecb04ddf18e3f0429fa3fe27a74ccae
+  - enabled: 1
+    path: Assets/HapticLens/Scenarios/Workshop.unity
+    guid: 436ac9cee973e8e40880eeea461d0fcb
   m_configObjects:
     com.unity.xr.management.loader_settings: {fileID: 11400000, guid: c99b8870c4df2024fb38a0404b94f1aa, type: 2}
     com.unity.xr.openxr.settings4: {fileID: 11400000, guid: f91fbb6473fcbdf41a6d39a9fb584643, type: 2}

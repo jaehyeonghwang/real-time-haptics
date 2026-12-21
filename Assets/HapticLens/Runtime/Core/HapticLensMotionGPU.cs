@@ -33,7 +33,7 @@ namespace HapticLens
         readonly ComputeBuffer _frame, _filters, _bands, _conv, _amp, _dirs, _field, _stats, _weight, _rigid;
         readonly ComputeBuffer _hist, _kernel, _lin;
         readonly float _alphaHi, _alphaLo;
-        readonly int _kRows, _kCols, _kCapture, _kApply, _kAccel, _kLinear, _kCombine, _kReduce, _kVis, _kFit, _kSubtract, _kLever;
+        readonly int _kRows, _kCols, _kCapture, _kApply, _kAccel, _kLinear, _kCombine, _kReduce, _kVis, _kFit, _kSubtract, _kLever, _kMask;
         int _head;
         bool _reset = true;
 
@@ -65,6 +65,9 @@ namespace HapticLens
         static readonly int ID_AmpThreshold = Shader.PropertyToID("_AmpThreshold");
         static readonly int ID_MotionDirs = Shader.PropertyToID("_MotionDirs");
         static readonly int ID_Lambda = Shader.PropertyToID("_Lambda");
+        static readonly int ID_MaskDisc = Shader.PropertyToID("_MaskDisc");
+        static readonly int ID_MaskRot = Shader.PropertyToID("_MaskRot");
+        static readonly int ID_MaskRot2 = Shader.PropertyToID("_MaskRot2");
         static readonly int ID_PhaseBoundPerc = Shader.PropertyToID("_PhaseBoundPerc");
         static readonly int ID_UseShiftCorrection = Shader.PropertyToID("_UseShiftCorrection");
         static readonly int ID_IncludeFinestQuirk = Shader.PropertyToID("_IncludeFinestQuirk");
@@ -116,6 +119,7 @@ namespace HapticLens
             _kFit = _motionCS.FindKernel("FitRigid");
             _kSubtract = _motionCS.FindKernel("SubtractRigid");
             _kLever = _motionCS.FindKernel("LeverRatio");
+            _kMask = _motionCS.FindKernel("MaskField");
 
             int nn = PixelCount;
             int bands = Pyramid.NumBands;
@@ -197,7 +201,8 @@ namespace HapticLens
         /// <param name="lever">Lever ratio about <paramref name="grip"/> (measured whenever given, enabled or not); null = none.</param>
         /// <param name="grip">Grip point in normalised image coordinates [-1, 1].</param>
         public void EnqueueAnalysis(CommandBuffer cmd, RectInt roi, float normMin, bool visualize, float visScale,
-            RigidMotionSettings rigid = null, LeverSettings lever = null, Vector2 grip = default)
+            RigidMotionSettings rigid = null, LeverSettings lever = null, Vector2 grip = default, Vector4 mask = default,
+            Matrix4x4 maskRot = default, Matrix4x4 maskRot2 = default)
         {
             int n = Size;
             int nn = PixelCount;
@@ -258,6 +263,17 @@ namespace HapticLens
             cmd.SetComputeBufferParam(_motionCS, _kCombine, ID_Weight, _weight);
             cmd.DispatchCompute(_motionCS, _kCombine, groups, 1, 1);
 
+            // 5a. Region mask (scene region conditions): drop the field outside / inside a disc.
+            if (mask.w != 0f)
+            {
+                cmd.SetComputeVectorParam(_motionCS, ID_MaskDisc, mask);
+                cmd.SetComputeMatrixParam(_motionCS, ID_MaskRot, maskRot);
+                cmd.SetComputeMatrixParam(_motionCS, ID_MaskRot2, maskRot2);
+                cmd.SetComputeBufferParam(_motionCS, _kMask, ID_Field, _field);
+                cmd.SetComputeBufferParam(_motionCS, _kMask, ID_Weight, _weight);
+                cmd.DispatchCompute(_motionCS, _kMask, groups, 1, 1);
+            }
+
             // 5b. Rigid (hand-made) motion: fit an affine field over the whole image, optionally subtract it.
             //     The fit always runs when settings are given, so the explained share is measured in both conditions.
             if (rigid != null)
@@ -299,6 +315,7 @@ namespace HapticLens
             cmd.SetComputeVectorParam(_motionCS, ID_Roi, new Vector4(roi.xMin, roi.yMin, roi.xMax, roi.yMax));
             cmd.SetComputeFloatParam(_motionCS, ID_NormMin, normMin);
             cmd.SetComputeBufferParam(_motionCS, _kReduce, ID_Field, _field);
+            cmd.SetComputeBufferParam(_motionCS, _kReduce, ID_Weight, _weight); // pixels a region mask dropped (weight < 0) are skipped
             cmd.SetComputeBufferParam(_motionCS, _kReduce, ID_Stats, _stats);
             cmd.SetComputeBufferParam(_motionCS, _kReduce, ID_Rigid, _rigid);
             cmd.DispatchCompute(_motionCS, _kReduce, 1, 1, 1);

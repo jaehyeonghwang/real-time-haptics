@@ -384,9 +384,12 @@ namespace HapticLens
         public float rigidShare, rigidRms, residualRms;
         /// <summary>Energy-weighted distance of the motion from the grip point / mean distance over the object.</summary>
         public float leverRatio;
+        /// <summary>Where the motion is in the image: sums of the excess motion times the pixel position, x right and
+        /// y up in [-1, 1]; divided by <see cref="roiSumClip"/> they give the motion's centre.</summary>
+        public float roiSumClipX, roiSumClipY;
         public int pixelCount;
 
-        public const int FloatCount = 16;
+        public const int FloatCount = 18;
 
         public static MotionStats FromArray(float[] a, int pixelCount)
         {
@@ -399,6 +402,8 @@ namespace HapticLens
                 rigidRms = a.Length > 13 ? a[13] : 0f,
                 residualRms = a.Length > 14 ? a[14] : 0f,
                 leverRatio = a.Length > 15 && a[15] > 0f ? a[15] : 1f,
+                roiSumClipX = a.Length > 16 ? a[16] : 0f,
+                roiSumClipY = a.Length > 17 ? a[17] : 0f,
                 pixelCount = pixelCount,
             };
         }

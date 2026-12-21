@@ -13,6 +13,7 @@
 #pragma kernel FitRigid
 #pragma kernel SubtractRigid
 #pragma kernel LeverRatio
+#pragma kernel MaskField
 #pragma kernel Visualize
 
 #define PI 3.14159265358979323846
@@ -84,6 +85,10 @@ float _LeverMax;                      // upper clamp of r / mean r per pixel
 
 // ---- extraction -----------------------------------------------------------------------------
 RWStructuredBuffer<float> _Stats;
+float4 _MaskDisc;                     // region mask: centre x, y and radius (pixels), mode (+1 keep inside, -1 drop inside,
+                                      // +2 keep what a camera sees: x = tan of this view's half fov, y = 1 to test _MaskRot2 too)
+float4x4 _MaskRot;                    // mode +2: this view's ray direction (x, y, 1, 0) -> the camera's clip space (P * V * R)
+float4x4 _MaskRot2;                   // mode +2: the second eye (stereo), when _MaskDisc.y > 0.5
 float4 _Roi;                          // x0, y0, x1, y1 (pixels, exclusive max)
 float _NormMin;                       // running global minimum (for the angle-based extraction)
 
@@ -323,15 +328,18 @@ void ReduceStats(uint3 gtid : SV_GroupThreadID)
     uint t = gtid.x;
 
     // pass 1: frame statistics
-    float sum = 0.0, mx = 0.0, mn = 3.0e38;
+    // Pixels a region mask dropped carry weight -1 (MaskField) and are left out of every statistic.
+    float sum = 0.0, mx = 0.0, mn = 3.0e38, cnt = 0.0;
     for (uint i = t; i < _NN; i += REDUCE_THREADS)
     {
+        if (_Weight[i] < 0.0) continue;
         float m = length(_Field[i]);
         sum += m;
         mx = max(mx, m);
         mn = min(mn, m);
+        cnt += 1.0;
     }
-    sA[t] = float4(sum, mx, mn, 0.0);
+    sA[t] = float4(sum, mx, mn, cnt);
     GroupMemoryBarrierWithGroupSync();
     for (uint s = REDUCE_THREADS / 2; s > 0; s >>= 1)
     {
@@ -339,11 +347,11 @@ void ReduceStats(uint3 gtid : SV_GroupThreadID)
         {
             float4 a = sA[t];
             float4 b = sA[t + s];
-            sA[t] = float4(a.x + b.x, max(a.y, b.y), min(a.z, b.z), 0.0);
+            sA[t] = float4(a.x + b.x, max(a.y, b.y), min(a.z, b.z), a.w + b.w);
         }
         GroupMemoryBarrierWithGroupSync();
     }
-    if (t == 0) sMean = sA[0].x / (float)_NN;
+    if (t == 0) sMean = sA[0].x / max(sA[0].w, 1.0);
     GroupMemoryBarrierWithGroupSync();
     float4 frameStats = sA[0];
     float mean = sMean;
@@ -360,13 +368,16 @@ void ReduceStats(uint3 gtid : SV_GroupThreadID)
         float2 n = f * (max(m - _NormMin, 0.0) / max(m, 1e-12));
         b2.w += n.x;
         c2.x += n.y;
-        if (InRoi(j))
+        if (InRoi(j) && _Weight[j] >= 0.0)
         {
             float c = max(m - mean, 0.0);
             a2 += float4(1.0, m, m * m, c);
             b2.x += c * c;
             b2.y += n.x;
             b2.z += n.y;
+            // where in the image the motion is: excess-weighted position, [-1, 1] (x right, y up)
+            c2.y += c * (((float)(j % _N) + 0.5) / (float)_N * 2.0 - 1.0);
+            c2.z += c * (((float)(j / _N) + 0.5) / (float)_N * 2.0 - 1.0);
         }
     }
     sA[t] = a2;
@@ -401,6 +412,8 @@ void ReduceStats(uint3 gtid : SV_GroupThreadID)
         _Stats[13] = _Rigid[7];
         _Stats[14] = _Rigid[8];
         _Stats[15] = _Rigid[10];
+        _Stats[16] = sC[0].y;
+        _Stats[17] = sC[0].z;
     }
 }
 
@@ -607,4 +620,38 @@ void Visualize(uint3 id : SV_DispatchThreadID)
     bool edge = p.x == _Roi.x || p.x == _Roi.z - 1.0 || p.y == _Roi.y || p.y == _Roi.w - 1.0;
     if (inside && edge) rgb = float3(1.0, 0.9, 0.1);
     _VisTex[id.xy] = float4(rgb, 1.0);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Region mask (scene region conditions): zeroes the motion field outside (mode +1) or inside (mode -1) a disc, so
+// the frame and region statistics only see the pixels of the region (e.g. the hand sphere, or everything but it).
+[numthreads(64, 1, 1)]
+void MaskField(uint3 id : SV_DispatchThreadID)
+{
+    uint i = id.x;
+    if (i >= _NN) return;
+    float2 p = float2((float)(i % _N) + 0.5, (float)(i / _N) + 0.5);
+    bool keep;
+    if (_MaskDisc.w > 1.5)
+    {
+        float2 ndc = p / (float)_N * 2.0 - 1.0;
+        float4 ray = float4(ndc * _MaskDisc.x, 1.0, 0.0);
+        float4 c = mul(_MaskRot, ray);
+        keep = c.w > 0.0 && abs(c.x) <= c.w && abs(c.y) <= c.w;
+        if (!keep && _MaskDisc.y > 0.5)
+        {
+            c = mul(_MaskRot2, ray);
+            keep = c.w > 0.0 && abs(c.x) <= c.w && abs(c.y) <= c.w;
+        }
+    }
+    else
+    {
+        bool inside = distance(p, _MaskDisc.xy) <= _MaskDisc.z;
+        keep = _MaskDisc.w > 0.0 ? inside : !inside;
+    }
+    if (!keep)
+    {
+        _Field[i] = float2(0.0, 0.0);
+        _Weight[i] = -1.0; // dropped: left out of the statistics (ReduceStats)
+    }
 }

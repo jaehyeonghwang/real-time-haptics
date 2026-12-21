@@ -175,7 +175,7 @@ namespace HapticLens.EditorTools
             }
         }
 
-        static Camera CreateRig()
+        internal static Camera CreateRig()
         {
             string rigPath = FindPrefab("XR Origin (XR Rig)");
             if (rigPath != null)
@@ -279,7 +279,7 @@ namespace HapticLens.EditorTools
             go.GetComponent<MeshRenderer>().sharedMaterial = font.material;
         }
 
-        static void AddSign(Transform parent, string text, Vector3 pos)
+        internal static void AddSign(Transform parent, string text, Vector3 pos)
         {
             var go = new GameObject("Sign");
             go.transform.SetParent(parent, false);
@@ -296,7 +296,7 @@ namespace HapticLens.EditorTools
             go.GetComponent<MeshRenderer>().sharedMaterial = font.material;
         }
 
-        static void AddSceneToBuild(string path)
+        internal static void AddSceneToBuild(string path)
         {
             var scenes = new List<EditorBuildSettingsScene>(EditorBuildSettings.scenes);
             if (scenes.Exists(s => s.path == path)) return;
@@ -345,7 +345,7 @@ namespace HapticLens.EditorTools
             return root;
         }
 
-        static GameObject Part(Transform parent, PrimitiveType type, string name, Vector3 pos, Vector3 scale, Material mat,
+        internal static GameObject Part(Transform parent, PrimitiveType type, string name, Vector3 pos, Vector3 scale, Material mat,
             Vector3 euler = default, bool collider = true)
         {
             var go = GameObject.CreatePrimitive(type);
@@ -359,7 +359,7 @@ namespace HapticLens.EditorTools
             return go;
         }
 
-        static Transform Pivot(Transform parent, string name, Vector3 pos, Vector3 euler = default)
+        internal static Transform Pivot(Transform parent, string name, Vector3 pos, Vector3 euler = default)
         {
             var t = new GameObject(name).transform;
             t.SetParent(parent, false);
@@ -368,7 +368,7 @@ namespace HapticLens.EditorTools
             return t;
         }
 
-        static readonly Vector3 AlongZ = new Vector3(90f, 0f, 0f); // cylinder / capsule axis along +Z
+        internal static readonly Vector3 AlongZ = new Vector3(90f, 0f, 0f); // cylinder / capsule axis along +Z
 
         // ------------------------------------------------------------------ the example objects
 
@@ -823,7 +823,7 @@ namespace HapticLens.EditorTools
             r.sharedMaterial = p.ParticleMaterial();
         }
 
-        static void EnsureFolder(string path)
+        internal static void EnsureFolder(string path)
         {
             if (AssetDatabase.IsValidFolder(path)) return;
             string parent = Path.GetDirectoryName(path).Replace('\\', '/');
@@ -834,7 +834,7 @@ namespace HapticLens.EditorTools
         // ------------------------------------------------------------------ generated assets
 
         /// <summary>Procedural textures and materials. Textured surfaces matter: phase-based motion needs visible texture.</summary>
-        class Palette
+        internal class Palette
         {
             readonly Dictionary<string, Texture2D> _tex = new Dictionary<string, Texture2D>();
             readonly Dictionary<string, Material> _mats = new Dictionary<string, Material>();
