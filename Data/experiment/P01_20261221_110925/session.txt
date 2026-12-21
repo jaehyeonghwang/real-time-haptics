@@ -1,0 +1,19 @@
+﻿participant=1
+started=2026-12-21 11:09:25
+first_trial=1
+repetitions=1
+conditions=Eye Hand Around World
+practice=True
+loops_per_trial=0
+trial_sec=60
+work_cue=work / rest blocks of the background loop, complemented on the next loop (column work_phase of the region logs: 1 work, 0 rest); the tools stop by themselves in rest blocks (trig_* = trigger as pulled)
+practice_sec=30
+audio_actuator=False
+area_compensation=scene
+scale_points=7
+item_harmony=진동이 장면에서 일어나는 일과 잘 맞았다. [1 전혀 아니다 .. 7 매우 그렇다]
+item_tool=손에 든 도구를 쓸 때의 진동이 실감 났다. [1 전혀 아니다 .. 7 매우 그렇다]
+item_surround=보이지 않는 곳에서 일어난 일을 진동으로 알아챌 수 있었다. [1 전혀 아니다 .. 7 매우 그렇다]
+item_distraction=필요 없는 진동이 거슬렸다. [1 전혀 아니다 .. 7 매우 그렇다]
+item_presence=그 장소에 실제로 있는 것 같았다. [1 전혀 아니다 .. 7 매우 그렇다]
+item_overall=이번 진동이 전반적으로 마음에 들었다. [1 전혀 아니다 .. 7 매우 그렇다]
