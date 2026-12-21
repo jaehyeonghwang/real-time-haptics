@@ -28,7 +28,7 @@ namespace HapticLens
     [DefaultExecutionOrder(100)]
     public class RegionHapticsController : MonoBehaviour
     {
-        public const int ConditionCount = 5;
+        public const int ConditionCount = 8;
 
         [Header("Scene")]
         public RegionLens lens;
@@ -136,6 +136,7 @@ namespace HapticLens
         public float SwitchWeightRight => _switchW[1];
         readonly float[] _switchW = new float[2];
         readonly double[] _workUntil = { -1, -1 };
+        RegionCondition _applied; // the condition Select last applied (the Inspector dropdown changes selected directly)
 
         sealed class View
         {
@@ -159,7 +160,7 @@ namespace HapticLens
 
         View[] _views = new View[0];
         // Envelopes: Eye, Hand left, Hand right, Around (World takes per hand the stronger of Hand and Around).
-        const int SynthEye = 0, SynthHandL = 1, SynthHandR = 2, SynthAround = 3, SynthCount = 4;
+        const int SynthEye = 0, SynthHandL = 1, SynthHandR = 2, SynthAround = 3, SynthTarget = 4, SynthCount = SynthTarget + RegionLens.TargetCount;
         readonly HapticSignalSynthesizer[] _synth = new HapticSignalSynthesizer[SynthCount];
         CommandBuffer _cmd;
         float _accumulator;
@@ -192,6 +193,7 @@ namespace HapticLens
             _bAction.Enable();
 #endif
             Rebuild();
+            _applied = selected;
             if (recordOnStart && _started) StartRecording(); // re-enabled; the first start is in Start
         }
 
@@ -252,6 +254,7 @@ namespace HapticLens
         public void Select(RegionCondition c, bool announce = true)
         {
             selected = c;
+            _applied = c;
             foreach (var s in _synth) s?.Reset(); // the envelope windows start over with the vibration
             if (announce) ShowToast($"{(int)c + 1}/{ConditionCount}  {c}");
             LogEvent("condition", c.ToString());
@@ -262,6 +265,7 @@ namespace HapticLens
         void Update()
         {
             if (locked) { UpdateToast(); return; }
+            if (selected != _applied) Select(selected); // picked in the Inspector dropdown during Play
             bool pressed = DesktopInput.KeyDown(cycleKey);
             if (useBButton)
             {
@@ -331,10 +335,11 @@ namespace HapticLens
                 // restart the filters of views whose camera jumped (teleport, recentre, a big head turn) or whose
                 // hand took or dropped something
                 bool restart = RegionLens.IsHandView(i) ? lens.HeldChanged(RegionLens.HandOf(i))
+                             : RegionLens.IsTargetView(i) ? lens.TargetChanged(RegionLens.TargetOf(i))
                              : lens.CubeJumped || (RegionLens.IsEyeView(i) && lens.EyeJumped);
                 if (!restart) continue;
                 _views[i].gpu.ResetHistory();
-                if (RegionLens.IsHandView(i)) _views[i].extractor.Reset();
+                if (RegionLens.IsHandView(i) || RegionLens.IsTargetView(i)) _views[i].extractor.Reset();
             }
             var full = new RectInt(0, 0, lens.Size, lens.Size);
             _cmd.Clear();
@@ -382,6 +387,7 @@ namespace HapticLens
                     src.SampleInFrame(lens.HeldBy(h), dt);
                     Add(p, RegionCondition.Hand, src.FrameSpeed, src.FrameAcceleration);
                     Add(p, RegionCondition.World, src.FrameSpeed, src.FrameAcceleration);
+                    foreach (var tc in RegionLens.TargetConditions) Add(p, tc, src.FrameSpeed, src.FrameAcceleration);
                     // Eye: the same, while the held object is in view
                     if (h == HapticHand.Left ? p.eyeSeesLeft : p.eyeSeesRight) Add(p, RegionCondition.Eye, src.FrameSpeed, src.FrameAcceleration);
                 }
@@ -390,6 +396,8 @@ namespace HapticLens
                     if (lens.InEye(c)) Add(p, RegionCondition.Eye, src.Speed, src.Acceleration);
                     Add(p, RegionCondition.Around, src.Speed, src.Acceleration);
                     Add(p, RegionCondition.World, src.Speed, src.Acceleration);
+                    foreach (var tc in RegionLens.TargetConditions)
+                        if (lens.InTarget(tc, src.transform)) Add(p, tc, src.Speed, src.Acceleration);
                 }
             }
             var head = lens.Head;
@@ -428,6 +436,7 @@ namespace HapticLens
         {
             float eyeSide = 0f, aroundSideW = 0f, aroundSideSum = 0f;
             float handL = 0f, handR = 0f, around = 0f, eyeSig = 0f;
+            var target = new float[RegionLens.TargetCount];
             for (int i = 0; i < _views.Length; i++)
             {
                 var v = _views[i];
@@ -446,6 +455,10 @@ namespace HapticLens
                 {
                     if (RegionLens.HandOf(i) == HapticHand.Left) handL = Mathf.Max(handL, s);
                     else handR = Mathf.Max(handR, s);
+                }
+                else if (RegionLens.IsTargetView(i))
+                {
+                    target[i - RegionLens.TargetFirst] = s;
                 }
                 else
                 {
@@ -466,6 +479,11 @@ namespace HapticLens
             RegionSignal[(int)RegionCondition.Hand] = Mathf.Max(handL, handR);
             RegionSignal[(int)RegionCondition.Around] = around;
             RegionSignal[(int)RegionCondition.World] = Mathf.Max(around, Mathf.Max(handL, handR));
+            for (int t = 0; t < RegionLens.TargetCount; t++)
+            {
+                if (lens.Target(RegionLens.TargetConditions[t]) == null) target[t] = 0f;
+                RegionSignal[(int)RegionLens.TargetConditions[t]] = Mathf.Max(Mathf.Max(handL, handR), target[t]);
+            }
             Array.Copy(p.truthSpeed, TruthSpeed, ConditionCount);
             Array.Copy(p.truthAccel, TruthAccel, ConditionCount);
 
@@ -475,6 +493,12 @@ namespace HapticLens
             var fHandL = _synth[SynthHandL].Push(handL, p.time, rate, synthesis);
             var fHandR = _synth[SynthHandR].Push(handR, p.time, rate, synthesis);
             var fAround = _synth[SynthAround].Push(around, p.time, rate, synthesis);
+            var fTarget = new HapticFrame[RegionLens.TargetCount];
+            for (int t = 0; t < RegionLens.TargetCount; t++)
+            {
+                fTarget[t] = _synth[SynthTarget + t].Push(target[t], p.time, rate, synthesis);
+                if (lens.Target(RegionLens.TargetConditions[t]) == null) fTarget[t].amplitude = 0f;
+            }
             if (lens.heldLeft == null) fHandL.amplitude = 0f;
             if (lens.heldRight == null) fHandR.amplitude = 0f;
             HandAmpLeft = fHandL.amplitude;
@@ -487,6 +511,19 @@ namespace HapticLens
             float k = lateralise ? lateralGain : 0f;
             Split(fEye, RegionPan[(int)RegionCondition.Eye] * k, out var eyeL, out var eyeR);
             Split(fAround, RegionPan[(int)RegionCondition.Around] * k, out var aroundL, out var aroundR);
+            // Target conditions: a hand that holds feels what it holds, an empty hand the target, from the side it is on
+            var targetL = new HapticFrame[RegionLens.TargetCount];
+            var targetR = new HapticFrame[RegionLens.TargetCount];
+            for (int t = 0; t < RegionLens.TargetCount; t++)
+            {
+                var tc = RegionLens.TargetConditions[t];
+                Vector3 nd = lens.TargetCenter(tc) - lens.CubeCenter;
+                nd.y = 0f;
+                Smooth(tc, lens.Target(tc) != null && nd.sqrMagnitude > 1e-6f ? Vector3.Dot(nd.normalized, p.headRight) : 0f, blend);
+                Split(fTarget[t], RegionPan[(int)tc] * k, out var tl, out var tr);
+                targetL[t] = lens.heldLeft != null ? fHandL : tl;
+                targetR[t] = lens.heldRight != null ? fHandR : tr;
+            }
             // World: each hand gets the stronger of what it holds and the motion around on its side
             var worldL = fHandL.amplitude >= aroundL.amplitude ? fHandL : aroundL;
             var worldR = fHandR.amplitude >= aroundR.amplitude ? fHandR : aroundR;
@@ -515,6 +552,8 @@ namespace HapticLens
             RegionPan[(int)RegionCondition.Hand] = Balance(fHandL.amplitude, fHandR.amplitude);
             RegionPan[(int)RegionCondition.World] = Balance(worldL.amplitude, worldR.amplitude);
             RegionPan[sw] = Balance(switchL.amplitude, switchR.amplitude);
+            for (int t = 0; t < RegionLens.TargetCount; t++)
+                RegionAmplitude[(int)RegionLens.TargetConditions[t]] = Mathf.Max(targetL[t].amplitude, targetR[t].amplitude);
 
             HapticFrame left, right;
             switch (selected)
@@ -523,7 +562,12 @@ namespace HapticLens
                 case RegionCondition.Hand: left = fHandL; right = fHandR; break;
                 case RegionCondition.Around: left = aroundL; right = aroundR; break;
                 case RegionCondition.Switch: left = switchL; right = switchR; break;
-                default: left = worldL; right = worldR; break;
+                case RegionCondition.World: left = worldL; right = worldR; break;
+                default:
+                    int ti = RegionLens.TargetIndex(selected);
+                    left = ti >= 0 ? targetL[ti] : worldL;
+                    right = ti >= 0 ? targetR[ti] : worldR;
+                    break;
             }
             double deliver = Time.realtimeSinceStartupAsDouble;
             left.hand = HapticHand.Left;
@@ -625,6 +669,7 @@ namespace HapticLens
             _sb.Append(",out_left,out_right,sig_hand_left,sig_hand_right,amp_hand_left,amp_hand_right,eye_share,held_left,held_right,area_comp,eye_sees_left,eye_sees_right,work_phase,tool_left,tool_right,trig_left,trig_right");
             for (int i = 0; i < RegionLens.ViewCount; i++) _sb.Append(",cov_").Append(RegionLens.ViewName(i).ToLowerInvariant());
             _sb.Append(",switch_w_left,switch_w_right");
+            foreach (var tc in RegionLens.TargetConditions) _sb.Append(",target_").Append(tc.ToString().ToLowerInvariant()).Append(",target_dist_").Append(tc.ToString().ToLowerInvariant());
             _writer.WriteLine(_sb.ToString());
             Debug.Log($"[HapticLens] Region log: {LogPath}");
         }
@@ -669,6 +714,11 @@ namespace HapticLens
                .Append(',').Append(F(RawTrigger(HapticHand.Left))).Append(',').Append(F(RawTrigger(HapticHand.Right)));
             for (int i = 0; i < RegionLens.ViewCount; i++) _sb.Append(',').Append(F(ViewCoverage[i]));
             _sb.Append(',').Append(F(_switchW[0])).Append(',').Append(F(_switchW[1]));
+            foreach (var tc in RegionLens.TargetConditions)
+            {
+                var tt = lens.Target(tc);
+                _sb.Append(',').Append(tt != null ? tt.name : "").Append(',').Append(F(tt != null ? lens.TargetDistance(tc) : 0f));
+            }
             _writer.WriteLine(_sb.ToString());
         }
 

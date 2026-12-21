@@ -719,7 +719,7 @@ namespace HapticLens
             int n = RegionHapticsController.ConditionCount;
             if (runConditions != null && runConditions.Length == n) return;
             var next = new bool[n];
-            for (int c = 0; c < n; c++) next[c] = runConditions != null && c < runConditions.Length ? runConditions[c] : true;
+            for (int c = 0; c < n; c++) next[c] = runConditions != null && c < runConditions.Length ? runConditions[c] : c < DefaultSet.Length && DefaultSet[c];
             runConditions = next;
         }
 

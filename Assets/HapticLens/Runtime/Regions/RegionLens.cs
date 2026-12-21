@@ -18,6 +18,14 @@ namespace HapticLens
         /// <summary>Per hand, switched by what that hand does: its Hand region while its tool runs (and a moment after),
         /// otherwise the Around of its side. Hand and Around take turns instead of being combined as in World.</summary>
         Switch,
+        /// <summary>Per hand: what it holds (as Hand); an empty hand gets the nearest moving thing as seen from the eye:
+        /// a box around it in a camera at the eye point (far things are small in it), the nearest one when several move.</summary>
+        Nearest,
+        /// <summary>As Nearest, on the thing the user looks at (after a moment); looking at another thing moves it there,
+        /// looking at nothing keeps it (the vibration then comes from the side the thing is on).</summary>
+        GazeLock,
+        /// <summary>As Nearest, on a thing coming nearer by at least a threshold; nothing otherwise.</summary>
+        Approach,
     }
 
     /// <summary>
@@ -40,7 +48,8 @@ namespace HapticLens
         public const int EyeFirst = 0, EyeCount = 1,
                          HandFirst = 1, HandPerHand = 3, HandCount = 2 * HandPerHand,
                          AroundFirst = HandFirst + HandCount, AroundCount = 6,
-                         ViewCount = AroundFirst + AroundCount;
+                         TargetFirst = AroundFirst + AroundCount, TargetCount = 3,
+                         ViewCount = TargetFirst + TargetCount;
         /// <summary>Every view is one rendered image.</summary>
         public const int RenderCount = ViewCount, FaceCount = AroundCount;
         static readonly string[] s_faces = { "Front", "Back", "Left", "Right", "Up", "Down" };
@@ -49,18 +58,23 @@ namespace HapticLens
         public static bool IsEyeView(int v) => v >= EyeFirst && v < EyeFirst + EyeCount;
         public static bool IsHandView(int v) => v >= HandFirst && v < HandFirst + HandCount;
         public static bool IsAroundView(int v) => v >= AroundFirst && v < AroundFirst + AroundCount;
+        public static bool IsTargetView(int v) => v >= TargetFirst && v < TargetFirst + TargetCount;
+        /// <summary>The target condition of a target view.</summary>
+        public static RegionCondition TargetOf(int v) => TargetConditions[v - TargetFirst];
         /// <summary>Which hand a Hand view belongs to.</summary>
         public static HapticHand HandOf(int v) => !IsHandView(v) ? HapticHand.None : v - HandFirst < HandPerHand ? HapticHand.Left : HapticHand.Right;
         public static int HandView(HapticHand h, int axis) => HandFirst + (h == HapticHand.Left ? 0 : HandPerHand) + axis;
         public static string ImageName(int v) =>
             IsEyeView(v) ? "Eye"
             : IsHandView(v) ? $"Hand {(HandOf(v) == HapticHand.Left ? "L" : "R")} {s_axes[(v - HandFirst) % HandPerHand]}"
-            : IsAroundView(v) ? s_faces[v - AroundFirst] : v.ToString();
+            : IsAroundView(v) ? s_faces[v - AroundFirst]
+            : IsTargetView(v) ? TargetOf(v).ToString() : v.ToString();
         /// <summary>Name of view v, e.g. eye, hand_l_x, around_up.</summary>
         public static string ViewName(int v) =>
             IsEyeView(v) ? "eye"
             : IsHandView(v) ? $"hand_{(HandOf(v) == HapticHand.Left ? "l" : "r")}_{s_axes[(v - HandFirst) % HandPerHand].ToLowerInvariant()}"
-            : IsAroundView(v) ? "around_" + s_faces[v - AroundFirst].ToLowerInvariant() : v.ToString();
+            : IsAroundView(v) ? "around_" + s_faces[v - AroundFirst].ToLowerInvariant()
+            : IsTargetView(v) ? TargetOf(v).ToString().ToLowerInvariant() : v.ToString();
         /// <summary>The rendered image view v reads (the same index).</summary>
         public static int Source(int v) => v;
 
@@ -152,6 +166,7 @@ namespace HapticLens
         readonly float[] _fov = new float[RenderCount];
         readonly Vector2[] _clip = new Vector2[RenderCount];
         readonly Held _left = new Held(), _right = new Held();
+        readonly Held[] _targets = { new Held(), new Held(), new Held() };
         readonly List<(GameObject go, int layer)> _layerCache = new List<(GameObject, int)>();
         bool _init;
         Vector3 _cubePos, _cubeVel;
@@ -343,6 +358,170 @@ namespace HapticLens
             }
         }
 
+        [Tooltip("Target conditions (Nearest, GazeLock, Onset, Approach): field of view of their camera at the eye point, degrees (a far thing is small in it).")]
+        [Range(20f, 120f)] public float nearFov = 60f;
+        [Tooltip("A thing moves when one of its parts moves faster than this, m/s.")]
+        public float nearMoveSpeed = 0.02f;
+        [Tooltip("Nearest: another moving thing takes over when it is nearer by this much, metres.")]
+        public float nearSwitchMargin = 0.1f;
+        [Tooltip("GazeLock: looking at a thing this long locks it, seconds.")]
+        public float gazeDwellSec = 0.3f;
+        [Tooltip("GazeLock: the thing is looked at when its centre is within this angle of the view direction (or inside its own angular size), degrees.")]
+        public float gazeAngle = 15f;
+        [Tooltip("Approach: the thing must come this much nearer within approachWindowSec, metres (less: no vibration).")]
+        public float approachDistance = 0.3f;
+        public float approachWindowSec = 1f;
+
+        /// <summary>Target conditions, in the order of their views.</summary>
+        public static readonly RegionCondition[] TargetConditions = { RegionCondition.Nearest, RegionCondition.GazeLock, RegionCondition.Approach };
+        public static int TargetIndex(RegionCondition c) => System.Array.IndexOf(TargetConditions, c);
+        public static bool IsTargetCondition(RegionCondition c) => TargetIndex(c) >= 0;
+
+        Held T(RegionCondition c) { int k = TargetIndex(c); return k >= 0 ? _targets[k] : null; }
+        /// <summary>The thing the box of target condition c is on (null: none now).</summary>
+        public Transform Target(RegionCondition c) => T(c)?.obj;
+        /// <summary>True once after the target of c changed or its camera turned: its filters must restart.</summary>
+        public bool TargetChanged(RegionCondition c) => T(c)?.changed ?? false;
+        public Vector3 TargetCenter(RegionCondition c) { var s = T(c); return s?.obj != null ? s.obj.TransformPoint(s.localCenter) : _cubePos; }
+        public float TargetRadius(RegionCondition c) { var s = T(c); return s?.obj != null ? s.localRadius * MaxAbs(s.obj.lossyScale) : 0.1f; }
+        public float TargetDistance(RegionCondition c) => Vector3.Distance(TargetCenter(c), _cubePos);
+        /// <summary>Is t part of the target of c?</summary>
+        public bool InTarget(RegionCondition c, Transform t) => t != null && Target(c) != null && Thing(t) == Target(c);
+
+        /// <summary>A thing of the scene: the ancestor right below the scene root (a washer with its drum and load, a
+        /// person with all limbs).</summary>
+        static Transform Thing(Transform t)
+        {
+            while (t.parent != null && t.parent.parent != null) t = t.parent;
+            return t;
+        }
+
+        bool IsHeldThing(Transform g)
+        {
+            foreach (var h in new[] { heldLeft, heldRight })
+                if (h != null && (h.IsChildOf(g) || g.IsChildOf(h))) return true;
+            return false;
+        }
+
+        sealed class ThingState
+        {
+            public Vector3 localCenter;
+            public float radius, dist, moveDist, gaze, partAngle;
+            public bool moving, held;
+            public readonly Queue<(float t, float d)> history = new Queue<(float, float)>();
+        }
+        readonly Dictionary<Transform, ThingState> _things = new Dictionary<Transform, ThingState>();
+        float _thingsTime = -1f;
+
+        /// <summary>Updates per thing: moving now (a part faster than nearMoveSpeed), distance of its moving parts and of
+        /// its whole bounds (taken once, in the root's frame: only moving the whole thing changes it), how long it has
+        /// been looked at.</summary>
+        void UpdateThings(Camera head)
+        {
+            float now = Time.time, dt = _thingsTime < 0f ? 0f : now - _thingsTime;
+            _thingsTime = now;
+            Vector3 hp = head.transform.position, hf = head.transform.forward;
+            foreach (var st in _things.Values) { st.moving = false; st.moveDist = float.MaxValue; st.partAngle = 180f; }
+            foreach (var src in RegionMotionSource.All)
+            {
+                if (src == null) continue;
+                var g = Thing(src.transform);
+                if (!_things.TryGetValue(g, out var st))
+                {
+                    st = _things[g] = new ThingState();
+                    var tmp = new Held { obj = g };
+                    Collect(tmp);
+                    st.localCenter = tmp.localCenter;
+                    st.radius = tmp.localRadius * MaxAbs(g.lossyScale);
+                }
+                st.partAngle = Mathf.Min(st.partAngle, Vector3.Angle(hf, src.Center - hp)); // looking at a moving part (a fan's head) counts
+                if (src.Speed >= nearMoveSpeed)
+                {
+                    st.moving = true;
+                    st.moveDist = Mathf.Min(st.moveDist, Vector3.Distance(src.Center, _cubePos));
+                }
+            }
+            foreach (var kv in _things)
+            {
+                var st = kv.Value;
+                st.held = IsHeldThing(kv.Key) || kv.Key.GetComponentInChildren<RegionGrabbable>(true) != null; // a tool: only ever felt through Hand
+                Vector3 c = kv.Key.TransformPoint(st.localCenter);
+                st.dist = Vector3.Distance(c, _cubePos);
+                st.history.Enqueue((now, st.dist));
+                while (st.history.Count > 0 && st.history.Peek().t < now - approachWindowSec) st.history.Dequeue();
+                Vector3 to = c - hp;
+                float ang = Vector3.Angle(hf, to), size = Mathf.Atan2(st.radius, Mathf.Max(0.01f, to.magnitude)) * Mathf.Rad2Deg;
+                st.gaze = !st.held && (ang <= Mathf.Max(gazeAngle, size) || st.partAngle <= gazeAngle) ? st.gaze + dt : 0f;
+            }
+        }
+
+        /// <summary>Picks the targets: Nearest = the nearest moving thing (kept until another is nearer by
+        /// nearSwitchMargin); GazeLock = the thing looked at for gazeDwellSec, the nearest of them if several (kept while
+        /// the user looks at nothing); Approach = the nearest thing coming at least approachDistance
+        /// nearer within approachWindowSec. Held things are never targets.</summary>
+        void PickTargets()
+        {
+            Transform near = null, gaze = null, appr = null;
+            float nd = float.MaxValue, gd = float.MaxValue, ad = float.MaxValue;
+            foreach (var kv in _things)
+            {
+                var st = kv.Value;
+                if (st.held) continue;
+                if (st.moving && st.moveDist < nd) { near = kv.Key; nd = st.moveDist; }
+                if (st.gaze >= gazeDwellSec && st.dist < gd) { gaze = kv.Key; gd = st.dist; }
+                if (st.moving && st.history.Count > 0 && st.history.Peek().d - st.dist >= approachDistance && st.dist < ad) { appr = kv.Key; ad = st.dist; }
+            }
+            var cur = _targets[0].obj;
+            if (near != null && cur != null && near != cur && _things.TryGetValue(cur, out var cs) && cs.moving && !cs.held && cs.moveDist - nd < nearSwitchMargin)
+                near = cur;
+            var lockedGaze = _targets[1].obj;
+            if (gaze == null && lockedGaze != null && _things.TryGetValue(lockedGaze, out var gs) && !gs.held) gaze = lockedGaze;
+            var picks = new[] { near, gaze, appr };
+            for (int k = 0; k < _targets.Length; k++)
+            {
+                var s = _targets[k];
+                if (picks[k] != s.obj)
+                    Debug.Log($"[HapticLens] {TargetConditions[k]}: {(picks[k] != null ? picks[k].name : "-")}");
+                s.obj = picks[k];
+                if (s.cachedFor != s.obj) Collect(s);
+                s.changed = s.obj != s.lastRendered;
+                s.lastRendered = s.obj;
+            }
+        }
+
+        /// <summary>A target camera: at the eye point, aimed at its thing when it was taken (re-aimed when it leaves the
+        /// middle of the image).</summary>
+        void PlaceTarget(int k, Vector3 eye)
+        {
+            int i = TargetFirst + k;
+            var s = _targets[k];
+            Vector3 dir = (s.obj != null ? s.obj.TransformPoint(s.localCenter) : eye) - eye;
+            if (s.obj != null && dir.sqrMagnitude > 1e-6f
+                && (s.changed || Vector3.Angle(_rot[i] * Vector3.forward, dir) > nearFov * 0.25f))
+            {
+                _rot[i] = Quaternion.LookRotation(dir.normalized, Vector3.up);
+                s.changed = true;
+            }
+            _pos[i] = eye;
+            _fov[i] = nearFov;
+            _clip[i] = new Vector2(0.03f, farClip);
+        }
+
+        /// <summary>The box of a target: a disc mask around its bounds (none: an empty disc).</summary>
+        void MaskTarget(int k, int n)
+        {
+            int i = TargetFirst + k;
+            var s = _targets[k];
+            _masks[i] = new Vector4(0f, 0f, 0f, 1f);
+            if (s.obj == null) return;
+            float t = ImageTanHalf(i);
+            Vector3 local = Quaternion.Inverse(_rot[i]) * (s.obj.TransformPoint(s.localCenter) - _pos[i]);
+            if (local.z <= 0.01f) return;
+            float px = (local.x / local.z / t * 0.5f + 0.5f) * n, py = (local.y / local.z / t * 0.5f + 0.5f) * n;
+            float r = Mathf.Max(3f, s.localRadius * MaxAbs(s.obj.lossyScale) / local.z / t * 0.5f * n * 1.2f);
+            _masks[i] = new Vector4(px, py, r, 1f);
+        }
+
         /// <summary>Is a world point inside what the user sees (the Eye region)?</summary>
         public bool InEye(Vector3 p)
         {
@@ -496,6 +675,10 @@ namespace HapticLens
             // Hand: three cameras on each held object's own axes (they move and turn with it)
             PlaceHeld(HapticHand.Left);
             PlaceHeld(HapticHand.Right);
+            // Target conditions: a camera at the eye on the thing each one picks
+            UpdateThings(head);
+            PickTargets();
+            for (int k = 0; k < TargetCount; k++) PlaceTarget(k, eye);
 
             // Masks: only Eye has one (what the user sees, the head camera's real projection on the Eye image)
             UpdateEyeMatrices(head);
@@ -504,6 +687,7 @@ namespace HapticLens
             _masks[EyeFirst] = new Vector4(ImageTanHalf(EyeFirst), _eyeStereo ? 1f : 0f, 0f, 2f);
             _maskRot[EyeFirst] = _eyePV1 * eyeRot;
             _maskRot2[EyeFirst] = _eyePV2 * eyeRot;
+            for (int k = 0; k < TargetCount; k++) MaskTarget(k, n);
 
             _cam.backgroundColor = background;
             _cam.aspect = 1f;
@@ -518,11 +702,13 @@ namespace HapticLens
             try
             {
                 for (int k = 0; k < AroundCount; k++) Draw(AroundFirst + k, sceneMask & ~isolated);
+
                 for (int k = 0; k < HandPerHand; k++)
                 {
                     Draw(HandView(HapticHand.Left, k), _left.obj != null && _left.renderers.Count > 0 ? 1 << layerL : 0);
                     Draw(HandView(HapticHand.Right, k), _right.obj != null && _right.renderers.Count > 0 ? 1 << layerR : 0);
                 }
+                for (int k = 0; k < TargetCount; k++) Draw(TargetFirst + k, sceneMask & ~isolated); // what the eye sees there, without the held objects
             }
             finally
             {
@@ -532,20 +718,20 @@ namespace HapticLens
             return true;
         }
 
-        void PlaceHeld(HapticHand h)
+        void PlaceHeld(HapticHand h) => PlaceObject(h == HapticHand.Left ? _left : _right, HandView(h, 0), HeldCenter(h), HeldRadius(h));
+
+        void PlaceObject(Held s, int first, Vector3 oc, float radius)
         {
-            var s = h == HapticHand.Left ? _left : _right;
             Quaternion basis = s.obj != null ? s.obj.rotation : Quaternion.identity;
             Vector3 ax = basis * Vector3.right, ay = basis * Vector3.up, az = basis * Vector3.forward;
             Vector3[] hLook = { ax, -ay, az };
             Vector3[] hUp = { ay, az, ay };
-            Vector3 oc = HeldCenter(h);
-            float or = Mathf.Max(0.01f, HeldRadius(h));
+            float or = Mathf.Max(0.01f, radius);
             float camDist = or * Mathf.Max(1.3f, handViewDistance);
             float hFov = Mathf.Clamp(2f * Mathf.Atan(or * handViewPadding / camDist) * Mathf.Rad2Deg, 1f, 150f);
             for (int k = 0; k < HandPerHand; k++)
             {
-                int i = HandView(h, k);
+                int i = first + k;
                 _pos[i] = oc - hLook[k] * camDist;
                 _rot[i] = Quaternion.LookRotation(hLook[k], hUp[k]);
                 _fov[i] = hFov;

@@ -33,16 +33,21 @@ namespace HapticLens
             }
         }
 
+        // a number key also answers to the same number on the keypad
+        static IS.Key Numpad(KeyCode k) => k >= KeyCode.Alpha0 && k <= KeyCode.Alpha9 ? IS.Key.Numpad0 + (k - KeyCode.Alpha0) : IS.Key.None;
+
         public static bool GetKey(KeyCode k)
         {
-            var kb = IS.Keyboard.current; var key = ToKey(k);
-            return kb != null && key != IS.Key.None && kb[key].isPressed;
+            var kb = IS.Keyboard.current; if (kb == null) return false;
+            IS.Key key = ToKey(k), pad = Numpad(k);
+            return (key != IS.Key.None && kb[key].isPressed) || (pad != IS.Key.None && kb[pad].isPressed);
         }
 
         public static bool KeyDown(KeyCode k)
         {
-            var kb = IS.Keyboard.current; var key = ToKey(k);
-            return kb != null && key != IS.Key.None && kb[key].wasPressedThisFrame;
+            var kb = IS.Keyboard.current; if (kb == null) return false;
+            IS.Key key = ToKey(k), pad = Numpad(k);
+            return (key != IS.Key.None && kb[key].wasPressedThisFrame) || (pad != IS.Key.None && kb[pad].wasPressedThisFrame);
         }
 
         public static bool MouseButtonDown(int button)
@@ -61,8 +66,9 @@ namespace HapticLens
         public static Vector2 MouseDelta => IS.Mouse.current != null ? IS.Mouse.current.delta.ReadValue() * 0.05f : Vector2.zero;
         public static float Scroll => IS.Mouse.current != null ? Mathf.Sign(IS.Mouse.current.scroll.ReadValue().y) * (IS.Mouse.current.scroll.ReadValue().y != 0f ? 1f : 0f) : 0f;
 #else
-        public static bool GetKey(KeyCode k) => Input.GetKey(k);
-        public static bool KeyDown(KeyCode k) => Input.GetKeyDown(k);
+        static KeyCode Numpad(KeyCode k) => k >= KeyCode.Alpha0 && k <= KeyCode.Alpha9 ? KeyCode.Keypad0 + (k - KeyCode.Alpha0) : KeyCode.None;
+        public static bool GetKey(KeyCode k) => Input.GetKey(k) || (Numpad(k) != KeyCode.None && Input.GetKey(Numpad(k)));
+        public static bool KeyDown(KeyCode k) => Input.GetKeyDown(k) || (Numpad(k) != KeyCode.None && Input.GetKeyDown(Numpad(k)));
         public static bool MouseButtonDown(int button) => Input.GetMouseButtonDown(button);
         public static bool MouseButton(int button) => Input.GetMouseButton(button);
         public static Vector2 MousePosition => Input.mousePosition;

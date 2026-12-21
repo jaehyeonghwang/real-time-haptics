@@ -31,7 +31,7 @@ namespace HapticLens.EditorTools
     public static class RegionScenarioBuilder
     {
         /// <summary>Raise when the scenes must be rebuilt (RegionScenarioAutoBuild rebuilds them on the next editor load).</summary>
-        public const int BuildVersion = 17;
+        public const int BuildVersion = 30;
 
         const string SceneDir = "Assets/HapticLens/Scenarios";
         public const string RailwayPath = SceneDir + "/RailwaySite.unity";
@@ -41,6 +41,33 @@ namespace HapticLens.EditorTools
         public static readonly string[] AllPaths = { RailwayPath, RangePath, WorkshopPath };
         static readonly string[] SceneNames = { "RailwaySite", "ShootingRange", "Workshop" };
 
+        /// <summary>Free-play copies of the three scenes: no experiment, the scene loops forever, no work / rest
+        /// blocks (the tools always run), the condition is picked in the Game view dropdown.</summary>
+        const string SeongwonDir = "Assets/Scenes/Experiment_Seongwon";
+        const string SeongwonPrefix = "Seongwon_";
+        static readonly string[] SeongwonNames = { SeongwonPrefix + "RailwaySite", SeongwonPrefix + "ShootingRange", SeongwonPrefix + "Workshop",
+                                                    SeongwonPrefix + "Laundry", SeongwonPrefix + "LivingRoom", SeongwonPrefix + "Gym" };
+        static bool s_free;
+
+        [MenuItem("HapticLens/Region Scenarios/Build Experiment_Seongwon", priority = 47)]
+        public static void BuildSeongwon()
+        {
+            s_free = true;
+            try
+            {
+                BuildRailway();
+                BuildRange();
+                BuildWorkshop();
+                BuildLaundry();
+                BuildLivingRoom();
+                BuildGym();
+            }
+            finally
+            {
+                s_free = false;
+            }
+        }
+
         [MenuItem("HapticLens/Region Scenarios/Build All", priority = 40)]
         public static void BuildAll()
         {
@@ -48,6 +75,7 @@ namespace HapticLens.EditorTools
             BuildRange();
             BuildWorkshop();
             DropRetiredScenes();
+            BuildSeongwon();
             BuildLobby();
             RegionScenarioAutoBuild.MarkBuilt();
         }
@@ -215,13 +243,14 @@ namespace HapticLens.EditorTools
             ctx.lens = lens;
             ctx.cue = sys.AddComponent<RegionWorkCue>(); // work / rest blocks of the background loop (set per scene)
             ctx.cue.head = ctx.cam;
+            if (s_free) sys.AddComponent<RegionConditionPicker>().controller = controller;
 
             ctx.panel = sys.AddComponent<RegionVRPanel>();
             ctx.panel.controller = controller;
             ctx.panel.textureMaterial = UiMat("Panel Texture", "Unlit/Texture");
             ctx.panel.overlayMaterial = UiMat("Panel Overlay", "Sprites/Default");
             ctx.panel.colorMaterial = UiMat("Panel Color", "Unlit/Color");
-            sys.AddComponent<RegionSceneCycler>().scenes = (string[])SceneNames.Clone();
+            sys.AddComponent<RegionSceneCycler>().scenes = (string[])(s_free ? SeongwonNames : SceneNames).Clone();
 
             // Desktop only (off with a headset): a fixed view, right mouse button looks around.
             ctx.viewer = sys.AddComponent<ScriptedViewer>();
@@ -241,6 +270,11 @@ namespace HapticLens.EditorTools
                 B.AddSign(ctx.env, sign, signPos);
                 var s = ctx.env.Find("Sign");
                 if (s != null) s.rotation = signRot;
+            }
+            if (s_free)
+            {
+                B.EnsureFolder(SeongwonDir);
+                path = SeongwonDir + "/" + SeongwonPrefix + System.IO.Path.GetFileName(path);
             }
             var scene = EditorSceneManager.GetActiveScene();
             EditorSceneManager.SaveScene(scene, path);
@@ -330,7 +364,7 @@ namespace HapticLens.EditorTools
         static int RegionMotionSourceCount() => Object.FindObjectsByType<RegionMotionSource>(FindObjectsInactive.Include).Length;
 
         const string Controls =
-            "Grip: pick up (either hand)   Trigger: use it   B / B key: next region   1-4: Eye, Hand, Around, World\n" +
+            "Grip: pick up (either hand)   Trigger: use it   B / B key: next region   1-8: Eye, Hand, Around, World, Switch, Nearest, GazeLock, Approach\n" +
             "A / H: panel   X / N: next scene";
 
         static GameObject P(Transform parent, PrimitiveType type, string name, Vector3 pos, Vector3 scale, Material mat, Vector3 euler = default) =>
@@ -955,6 +989,440 @@ namespace HapticLens.EditorTools
 
             c.viewer.keys = new[] { K(0f, 0f, 25f) };
             End(c, WorkshopPath, "Workshop - region comparison\n" + Controls, new Vector3(0f, 2.4f, 2.78f), Quaternion.identity);
+        }
+
+        // ------------------------------------------------------------------ Experiment_Seongwon: everyday scenes
+        // The background is everyday motion the user need not know about (nothing dangerous, no new information).
+        // A TimedMotion owns its transform's pose, so combined motions sit on nested pivots (joints, stages).
+
+        struct Body { public Transform root, torso, armL, armR, elbowL, elbowR, legL, legR, kneeL, kneeR; }
+
+        /// <summary>A standing person facing local +z, with joints: hips (torso), shoulders, elbows, hips (legs), knees
+        /// (pivots at the joints; limbs hang along -y). Rotating a joint by +x swings the limb below it backward.</summary>
+        static Body Person(Transform parent, string name, Vector3 pos, float yaw, Material shirt, Material pants, Material skin)
+        {
+            var b = new Body { root = Pivot(parent, name, pos, new Vector3(0f, yaw, 0f)) };
+            b.torso = Pivot(b.root, "Torso Pivot", new Vector3(0f, 0.88f, 0f));
+            P(b.torso, PrimitiveType.Capsule, "Torso", new Vector3(0f, 0.27f, 0f), new Vector3(0.42f, 0.32f, 0.26f), shirt);
+            P(b.torso, PrimitiveType.Sphere, "Head", new Vector3(0f, 0.82f, 0f), new Vector3(0.21f, 0.24f, 0.22f), skin);
+            b.armL = Pivot(b.torso, "Shoulder L", new Vector3(-0.27f, 0.52f, 0f));
+            b.armR = Pivot(b.torso, "Shoulder R", new Vector3(0.27f, 0.52f, 0f));
+            b.legL = Pivot(b.root, "Hip L", new Vector3(-0.11f, 0.86f, 0f));
+            b.legR = Pivot(b.root, "Hip R", new Vector3(0.11f, 0.86f, 0f));
+            foreach (var a in new[] { b.armL, b.armR })
+                P(a, PrimitiveType.Cube, "Upper Arm", new Vector3(0f, -0.15f, 0f), new Vector3(0.1f, 0.3f, 0.1f), shirt);
+            b.elbowL = Pivot(b.armL, "Elbow L", new Vector3(0f, -0.3f, 0f));
+            b.elbowR = Pivot(b.armR, "Elbow R", new Vector3(0f, -0.3f, 0f));
+            foreach (var e in new[] { b.elbowL, b.elbowR })
+            {
+                P(e, PrimitiveType.Cube, "Forearm", new Vector3(0f, -0.13f, 0f), new Vector3(0.08f, 0.26f, 0.08f), skin);
+                P(e, PrimitiveType.Sphere, "Hand", new Vector3(0f, -0.29f, 0f), Vector3.one * 0.08f, skin);
+            }
+            foreach (var l in new[] { b.legL, b.legR })
+                P(l, PrimitiveType.Cube, "Thigh", new Vector3(0f, -0.21f, 0f), new Vector3(0.15f, 0.42f, 0.15f), pants);
+            b.kneeL = Pivot(b.legL, "Knee L", new Vector3(0f, -0.42f, 0f));
+            b.kneeR = Pivot(b.legR, "Knee R", new Vector3(0f, -0.42f, 0f));
+            foreach (var k in new[] { b.kneeL, b.kneeR })
+            {
+                P(k, PrimitiveType.Cube, "Shin", new Vector3(0f, -0.21f, 0f), new Vector3(0.12f, 0.42f, 0.12f), pants);
+                P(k, PrimitiveType.Cube, "Shoe", new Vector3(0f, -0.42f, 0.05f), new Vector3(0.11f, 0.06f, 0.24f), pants);
+            }
+            return b;
+        }
+
+        static void Bend(Transform joint, float deg) => joint.localRotation = Quaternion.Euler(deg, 0f, 0f);
+
+        /// <summary>A front-loading machine (washer / dryer) facing local -z. Returns the drum (turn it about local z);
+        /// load: the laundry inside it (tumbles on its own pivot); cabinet: the box (it can shake).</summary>
+        static Transform Washer(Transform parent, string name, Vector3 pos, float yaw, Material body, Material trim, Material glass,
+                                Material[] clothes, out Transform load, out Transform cabinet)
+        {
+            var w = Pivot(parent, name, pos, new Vector3(0f, yaw, 0f));
+            cabinet = Pivot(w, name + " Cabinet", Vector3.zero);
+            P(cabinet, PrimitiveType.Cube, "Cabinet", new Vector3(0f, 0.43f, 0f), new Vector3(0.6f, 0.86f, 0.6f), body);
+            P(cabinet, PrimitiveType.Cube, "Control Panel", new Vector3(0f, 0.8f, -0.302f), new Vector3(0.56f, 0.09f, 0.01f), trim);
+            P(cabinet, PrimitiveType.Cylinder, "Program Knob", new Vector3(0.18f, 0.8f, -0.31f), new Vector3(0.06f, 0.01f, 0.06f), body, B.AlongZ);
+            P(cabinet, PrimitiveType.Cube, "Kick Plate", new Vector3(0f, 0.04f, -0.302f), new Vector3(0.56f, 0.07f, 0.01f), trim);
+            P(cabinet, PrimitiveType.Cylinder, "Door Ring", new Vector3(0f, 0.4f, -0.305f), new Vector3(0.44f, 0.008f, 0.44f), trim, B.AlongZ);
+            P(cabinet, PrimitiveType.Cylinder, "Drum Back", new Vector3(0f, 0.4f, -0.31f), new Vector3(0.38f, 0.002f, 0.38f), glass, B.AlongZ);
+            var drum = Pivot(cabinet, name + " Drum", new Vector3(0f, 0.4f, -0.314f));
+            for (int k = 0; k < 3; k++) // drum paddles
+                P(drum, PrimitiveType.Cube, $"Paddle {k}", Quaternion.Euler(0f, 0f, k * 120f) * new Vector3(0f, 0.16f, 0f),
+                  new Vector3(0.05f, 0.03f, 0.004f), trim, new Vector3(0f, 0f, k * 120f));
+            load = Pivot(drum, name + " Load", Vector3.zero);
+            for (int k = 0; k < clothes.Length; k++)
+                P(load, PrimitiveType.Cube, $"Cloth {k}", Quaternion.Euler(0f, 0f, k * 360f / clothes.Length + 20f) * new Vector3(0f, 0.08f, -0.002f),
+                  new Vector3(0.11f, 0.07f, 0.004f), clothes[k], new Vector3(0f, 0f, k * 47f));
+            return drum;
+        }
+
+        /// <summary>A washing machine running from start to end (s of the 30 s loop; the whole loop = always): drum about
+        /// 1.5 turns one way and back every 7 s, the load tumbling, the box thumping. Every machine the same.</summary>
+        static void Wash(string label, Transform drum, Transform load, Transform box, float start, float end, int seed)
+        {
+            var ms = new[]
+            {
+                Sine(drum, 1f / 7f, Vector3.zero, new Vector3(0f, 0f, 540f)),
+                Rattle(load, 1.5f, new Vector3(0.025f, 0.03f, 0f), new Vector3(0f, 0f, 40f), 1f, seed),
+                Rattle(box, 2.5f, new Vector3(0.004f, 0.006f, 0.004f), new Vector3(1.2f, 0.4f, 1.2f), 1f, seed + 50),
+            };
+            ms[1].hitScale = ms[2].hitScale = 1f;
+            if (end - start < 30f)
+                foreach (var m in ms) Window(m, 30f, start, end).gateRampSec = 0.8f;
+            Src(drum, label + " drum"); Src(load, label + " laundry"); Src(box, label);
+        }
+
+        /// <summary>Two-stage spin: slow over the whole window, the rest of the speed inside it (spin up / down).
+        /// Moves the children of outer onto a new inner pivot and returns it.</summary>
+        static Transform SpinUp(Transform outer, string name, Vector3 axis, float slowRev, float fastRev, float start, float end, float rampSec)
+        {
+            var inner = Pivot(outer, name, Vector3.zero);
+            for (int i = outer.childCount - 1; i >= 0; i--)
+            {
+                var ch = outer.GetChild(i);
+                if (ch != inner) ch.SetParent(inner, true);
+            }
+            Window(Spin(outer, axis, slowRev), 30f, start, end);
+            Window(Spin(inner, axis, fastRev - slowRev), 30f, start + rampSec, end - rampSec);
+            return inner;
+        }
+
+        /// <summary>
+        /// Hand: a sponge on the folding table (trigger scrubs: its soft top squashes and circles on the scourer).
+        /// Background, 30 s loop: washer 1 always washing (front left), washer 2 washing (front, 1-7 s), washer 3
+        /// washing (front right, 9-15 s), the dryer tumbling (left, 16-22 s), someone lifting, shaking
+        /// out and folding a towel (behind right, 23-29 s). A wash turns the drum about 1.5 turns one way, then back.
+        /// </summary>
+        static void BuildLaundry()
+        {
+            var c = Begin("Laundry", new Color(0.55f, 0.56f, 0.6f), 1.6f, 55f);
+            var env = c.env;
+            var floorM = c.M("Laundry Floor", new Color(0.7f, 0.72f, 0.74f), "checker", 12, 12);
+            var wallM = c.M("Laundry Wall", new Color(0.82f, 0.85f, 0.88f), "noise", 4, 2);
+            var white = c.M("Washer White", new Color(0.92f, 0.92f, 0.94f), "noise", 2, 2);
+            var trim = c.M("Washer Trim", new Color(0.35f, 0.37f, 0.4f), "noise", 2, 2);
+            var glass = c.M("Drum Inside", new Color(0.2f, 0.22f, 0.26f), "rings", 1, 1);
+            var tableM = c.M("Folding Table", new Color(0.55f, 0.6f, 0.65f), "noise", 2, 2);
+            var spongeM = c.M("Sponge Yellow", new Color(0.95f, 0.85f, 0.25f), "noise", 4, 4);
+            var scourM = c.M("Sponge Green", new Color(0.2f, 0.55f, 0.3f), "noise", 6, 6);
+            var shirt = c.M("Neighbour Shirt", new Color(0.7f, 0.35f, 0.35f), "noise", 1, 2);
+            var pants = c.M("Neighbour Pants", new Color(0.25f, 0.27f, 0.35f), "noise", 1, 2);
+            var skin = c.M("Skin", new Color(0.86f, 0.66f, 0.53f), "plain");
+            var towel = c.M("Towel Blue", new Color(0.3f, 0.5f, 0.85f), "stripes", 1, 4);
+            Material[] clothes = { c.M("Cloth Red", new Color(0.85f, 0.2f, 0.2f), "stripes", 1, 3), towel,
+                                   c.M("Cloth Orange", new Color(0.95f, 0.6f, 0.15f), "checker", 3, 3), c.M("Cloth Green", new Color(0.3f, 0.7f, 0.35f), "noise", 2, 2) };
+
+            // Room: x -3.5 .. 3.5, z -3.5 .. 3, ceiling 2.8
+            Solid(env, PrimitiveType.Cube, "Floor", new Vector3(0f, -0.05f, -0.25f), new Vector3(7f, 0.1f, 6.5f), floorM);
+            Solid(env, PrimitiveType.Cube, "Ceiling", new Vector3(0f, 2.85f, -0.25f), new Vector3(7f, 0.1f, 6.5f), wallM);
+            Solid(env, PrimitiveType.Cube, "Wall Front", new Vector3(0f, 1.4f, 3.05f), new Vector3(7f, 2.8f, 0.1f), wallM);
+            Solid(env, PrimitiveType.Cube, "Wall Back", new Vector3(0f, 1.4f, -3.55f), new Vector3(7f, 2.8f, 0.1f), wallM);
+            Solid(env, PrimitiveType.Cube, "Wall Left", new Vector3(-3.55f, 1.4f, -0.25f), new Vector3(0.1f, 2.8f, 6.5f), wallM);
+            Solid(env, PrimitiveType.Cube, "Wall Right", new Vector3(3.55f, 1.4f, -0.25f), new Vector3(0.1f, 2.8f, 6.5f), wallM);
+
+            // Folding table in front (top at 0.8 m), a towel on it
+            Solid(env, PrimitiveType.Cube, "Folding Table", new Vector3(0f, 0.4f, 0.75f), new Vector3(1.6f, 0.8f, 0.7f), tableM);
+            P(env, PrimitiveType.Cube, "Folded Towel", new Vector3(-0.45f, 0.83f, 0.8f), new Vector3(0.3f, 0.05f, 0.22f), towel);
+
+            // Front wall: washers 1-3 and the dryer on the left all run the same way when on: the drum turns about
+            // 1.5 turns one way and back (7 s), the load tumbles, the box thumps. Washer 1 always, washer 2 1-7 s,
+            // washer 3 9-15 s, the dryer 16-22 s; washer 4 idle.
+            var d1 = Washer(env, "Washer 1", new Vector3(-2.1f, 0f, 2.6f), 0f, white, trim, glass, clothes, out var l1, out var w1);
+            Wash("washer 1", d1, l1, w1, 0f, 30f, 201);
+            var d2 = Washer(env, "Washer 2", new Vector3(-0.7f, 0f, 2.6f), 0f, white, trim, glass, clothes, out var l2, out var w2);
+            Wash("washer 2", d2, l2, w2, 1f, 7f, 202);
+            var d3 = Washer(env, "Washer 3", new Vector3(0.7f, 0f, 2.6f), 0f, white, trim, glass, clothes, out var l3, out var w3);
+            Wash("washer 3", d3, l3, w3, 9f, 15f, 203);
+            Washer(env, "Washer 4", new Vector3(2.1f, 0f, 2.6f), 0f, white, trim, glass, clothes, out _, out _);
+            var dd = Washer(env, "Dryer", new Vector3(-3.1f, 0f, 0.3f), -90f, white, trim, glass, clothes, out var ld, out var wd);
+            Wash("dryer", dd, ld, wd, 16f, 22f, 204);
+
+            // Behind on the right: someone at a counter lifts a towel, shakes it out and folds it (23-29 s, 2 s each)
+            Solid(env, PrimitiveType.Cube, "Back Counter", new Vector3(1.6f, 0.45f, -2.6f), new Vector3(1.4f, 0.9f, 0.6f), tableM);
+            var folder = Person(env, "Neighbour", new Vector3(1.6f, 0f, -2f), 180f, shirt, pants, skin);
+            Bend(folder.armL, -35f); Bend(folder.armR, -35f); Bend(folder.elbowL, -45f); Bend(folder.elbowR, -45f);
+            var towelP = Pivot(folder.elbowR, "Held Towel", new Vector3(-0.15f, -0.3f, 0.05f));
+            P(towelP, PrimitiveType.Cube, "Towel", new Vector3(0f, -0.15f, 0f), new Vector3(0.4f, 0.3f, 0.02f), towel);
+            Window(Sine(folder.armL, 0.5f, Vector3.zero, new Vector3(-40f, 0f, 15f)), 30f, 23f, 29f);
+            Window(Sine(folder.armR, 0.5f, Vector3.zero, new Vector3(-40f, 0f, -15f)), 30f, 23f, 29f);
+            Window(Flip(towelP, 0.5f, new Vector3(150f, 0f, 0f), 0.35f), 30f, 23f, 29f);
+            Window(Sine(folder.torso, 0.5f, Vector3.zero, new Vector3(8f, 0f, 0f), 0.25f), 30f, 23f, 29f);
+            Src(folder.armL, "folding arm L"); Src(folder.armR, "folding arm R"); Src(towelP, "towel");
+
+            // Hand: sponge on the table; the trigger scrubs (the soft top squashes and circles on the stiff scourer)
+            var sponge = Pivot(env, "Sponge", new Vector3(0.15f, 0.85f, 0.6f));
+            P(sponge, PrimitiveType.Cube, "Scourer", new Vector3(0f, -0.022f, 0f), new Vector3(0.11f, 0.012f, 0.075f), scourM);
+            var squash = Pivot(sponge, "Sponge Squash", Vector3.zero);
+            var circle = Pivot(squash, "Sponge Circle", Vector3.zero);
+            P(circle, PrimitiveType.Cube, "Soft Foam", Vector3.zero, new Vector3(0.11f, 0.035f, 0.075f), spongeM);
+            Tool(sponge, 0.05f);
+            Sine(squash, 3f, new Vector3(0.006f, -0.004f, 0f), new Vector3(0f, 0f, 3f));
+            Sine(circle, 3f, new Vector3(0f, 0f, 0.006f), new Vector3(3f, 0f, 0f), 0.25f);
+            Src(circle, "sponge");
+
+            c.viewer.keys = new[] { K(0f, 0f, 25f) };
+            End(c, SceneDir + "/Laundry.unity", "Laundry room\n" + Controls, new Vector3(0f, 2.2f, 2.98f), Quaternion.identity);
+        }
+
+        /// <summary>
+        /// Hand: a handheld vacuum on the side table (trigger: the motor hums, the vane in the dust bin turns).
+        /// Background, 30 s loop: robot vacuum doing a round on the floor (behind right, 0-7.5 s), a ball bouncing
+        /// across the TV picture (front, 9-15 s), the ceiling fan speeding up and down (front left, overhead,
+        /// 17-23 s), the dog wagging and looking around (behind left, 24-29 s).
+        /// </summary>
+        static void BuildLivingRoom()
+        {
+            var c = Begin("LivingRoom", new Color(0.55f, 0.52f, 0.5f), 1.6f, 50f);
+            var env = c.env;
+            var floorM = c.M("Wood Floor", new Color(0.6f, 0.45f, 0.3f), "stripes", 1, 60);
+            var wallM = c.M("Living Wall", new Color(0.88f, 0.84f, 0.76f), "noise", 4, 2);
+            var sofaM = c.M("Sofa Fabric", new Color(0.35f, 0.42f, 0.55f), "noise", 3, 3);
+            var tableM = c.M("Side Table", new Color(0.45f, 0.32f, 0.22f), "stripes", 1, 3);
+            var black = c.M("TV Black", new Color(0.08f, 0.08f, 0.09f), "noise", 2, 2);
+            var screenM = c.M("TV Picture", new Color(0.3f, 0.55f, 0.75f), "noise", 3, 2);
+            var grass = c.M("TV Grass", new Color(0.3f, 0.65f, 0.3f), "stripes", 6, 1);
+            var ball = c.M("TV Ball", new Color(0.95f, 0.85f, 0.2f), "checker", 2, 2);
+            var fanM = c.M("Fan Wood", new Color(0.55f, 0.4f, 0.28f), "stripes", 1, 4);
+            var robotM = c.M("Robot Grey", new Color(0.3f, 0.32f, 0.35f), "rings", 1, 1);
+            var dogM = c.M("Dog Fur", new Color(0.8f, 0.62f, 0.35f), "noise", 3, 3);
+            var dark = c.M("Dog Dark", new Color(0.2f, 0.14f, 0.1f), "plain");
+            var vacM = c.M("Vacuum Purple", new Color(0.5f, 0.3f, 0.75f), "noise", 2, 2);
+            var binM = c.M("Dust Bin", new Color(0.75f, 0.8f, 0.85f), "noise", 2, 2);
+            var vaneM = c.M("Vane Red", new Color(0.85f, 0.2f, 0.2f), "plain");
+
+            // Room: x -3.5 .. 3.5, z -3.2 .. 3, ceiling 2.7
+            Solid(env, PrimitiveType.Cube, "Floor", new Vector3(0f, -0.05f, -0.1f), new Vector3(7f, 0.1f, 6.2f), floorM);
+            Solid(env, PrimitiveType.Cube, "Ceiling", new Vector3(0f, 2.75f, -0.1f), new Vector3(7f, 0.1f, 6.2f), wallM);
+            Solid(env, PrimitiveType.Cube, "Wall Front", new Vector3(0f, 1.35f, 3.05f), new Vector3(7f, 2.7f, 0.1f), wallM);
+            Solid(env, PrimitiveType.Cube, "Wall Back", new Vector3(0f, 1.35f, -3.25f), new Vector3(7f, 2.7f, 0.1f), wallM);
+            Solid(env, PrimitiveType.Cube, "Wall Left", new Vector3(-3.55f, 1.35f, -0.1f), new Vector3(0.1f, 2.7f, 6.2f), wallM);
+            Solid(env, PrimitiveType.Cube, "Wall Right", new Vector3(3.55f, 1.35f, -0.1f), new Vector3(0.1f, 2.7f, 6.2f), wallM);
+
+            // Side table in front (top at 0.8 m) and a sofa beside it to clean
+            Solid(env, PrimitiveType.Cube, "Side Table", new Vector3(0.2f, 0.4f, 0.7f), new Vector3(0.9f, 0.8f, 0.55f), tableM);
+            Solid(env, PrimitiveType.Cube, "Sofa Seat", new Vector3(-1.2f, 0.22f, 1.0f), new Vector3(1.4f, 0.44f, 0.8f), sofaM);
+            Solid(env, PrimitiveType.Cube, "Sofa Back", new Vector3(-1.2f, 0.6f, 1.35f), new Vector3(1.4f, 0.5f, 0.15f), sofaM);
+            Solid(env, PrimitiveType.Cube, "Sofa Arm L", new Vector3(-1.85f, 0.35f, 1.0f), new Vector3(0.15f, 0.3f, 0.8f), sofaM);
+            Solid(env, PrimitiveType.Cube, "Sofa Arm R", new Vector3(-0.55f, 0.35f, 1.0f), new Vector3(0.15f, 0.3f, 0.8f), sofaM);
+
+            // Front: TV on the wall: a ball rolls across the field, bouncing (9-15 s)
+            var tv = Pivot(env, "TV", new Vector3(0.6f, 1.3f, 2.95f));
+            P(tv, PrimitiveType.Cube, "TV Frame", Vector3.zero, new Vector3(1.4f, 0.82f, 0.05f), black);
+            P(tv, PrimitiveType.Cube, "TV Sky", new Vector3(0f, 0.1f, -0.026f), new Vector3(1.3f, 0.52f, 0.002f), screenM);
+            P(tv, PrimitiveType.Cube, "TV Field", new Vector3(0f, -0.26f, -0.026f), new Vector3(1.3f, 0.2f, 0.002f), grass);
+            var tvBall = Pivot(tv, "TV Ball Track", new Vector3(0f, -0.25f, -0.03f));
+            var tvBounce = Pivot(tvBall, "TV Ball", Vector3.zero);
+            P(tvBounce, PrimitiveType.Sphere, "Ball", new Vector3(0f, 0.06f, 0f), Vector3.one * 0.11f, ball);
+            Window(Sine(tvBall, 1f / 6f, new Vector3(0.52f, 0f, 0f), Vector3.zero, 0.75f), 30f, 9f, 15f);
+            Window(Hammer(tvBounce, 1.4f, new Vector3(0f, 0.3f, 0f), new Vector3(0f, 0f, 90f)), 30f, 9f, 15f);
+            Src(tvBounce, "tv picture");
+
+            // Overhead, front left: ceiling fan speeding up to 2 rev/s and down again, the rod wobbling slightly (17-23 s)
+            var fan = Pivot(env, "Ceiling Fan", new Vector3(-1.0f, 2.45f, 1.0f));
+            P(fan, PrimitiveType.Cylinder, "Fan Mount", new Vector3(0f, 0.24f, 0f), new Vector3(0.12f, 0.02f, 0.12f), black);
+            var wobble = Pivot(fan, "Fan Wobble", new Vector3(0f, 0.24f, 0f));
+            P(wobble, PrimitiveType.Cylinder, "Fan Rod", new Vector3(0f, -0.12f, 0f), new Vector3(0.03f, 0.12f, 0.03f), black);
+            var blades = Pivot(wobble, "Fan Blades", new Vector3(0f, -0.24f, 0f));
+            P(blades, PrimitiveType.Cylinder, "Fan Hub", Vector3.zero, new Vector3(0.18f, 0.04f, 0.18f), black);
+            for (int k = 0; k < 4; k++)
+                P(blades, PrimitiveType.Cube, $"Blade {k}", Quaternion.Euler(0f, k * 90f, 0f) * new Vector3(0f, 0f, 0.38f), new Vector3(0.14f, 0.01f, 0.6f), fanM, new Vector3(8f, k * 90f, 0f));
+            var bladesFast = SpinUp(blades, "Fan Blades Fast", Vector3.up, 0.6f, 2f, 17f, 23f, 1.5f);
+            Window(Sine(wobble, 2f, Vector3.zero, new Vector3(1.2f, 0f, 1.2f)), 30f, 18.5f, 21.5f);
+            Src(bladesFast, "ceiling fan");
+
+            // Behind on the right: robot vacuum doing a round on the floor (0-7.5 s of each 30 s), side brushes turning
+            var robot = Pivot(env, "Robot Vacuum", new Vector3(1.8f, 0.05f, -0.6f));
+            P(robot, PrimitiveType.Cylinder, "Robot Body", Vector3.zero, new Vector3(0.34f, 0.045f, 0.34f), robotM);
+            P(robot, PrimitiveType.Cube, "Bumper", new Vector3(0f, 0f, 0.15f), new Vector3(0.26f, 0.06f, 0.05f), black);
+            foreach (float sx in new[] { -0.13f, 0.13f })
+            {
+                var brush = Pivot(robot, "Side Brush", new Vector3(sx, -0.03f, 0.12f));
+                P(brush, PrimitiveType.Cube, "Bristles A", Vector3.zero, new Vector3(0.14f, 0.005f, 0.015f), vaneM);
+                P(brush, PrimitiveType.Cube, "Bristles B", Vector3.zero, new Vector3(0.015f, 0.005f, 0.14f), vaneM);
+                Window(Spin(brush, Vector3.up, sx < 0f ? 3f : -3f), 30f, 0f, 7.5f);
+                Src(brush, "robot brush");
+            }
+            var route = Path(robot, 0.8f, 30f, new Vector3(1.8f, 0.05f, -0.6f), new Vector3(1.8f, 0.05f, -2.4f), new Vector3(0.5f, 0.05f, -2.4f),
+                             new Vector3(0.5f, 0.05f, -0.9f), new Vector3(1.8f, 0.05f, -0.6f));
+            route.faceTravel = true;
+            Src(robot, "robot vacuum");
+
+            // Behind on the left: the dog wags its tail (the hips sway with it) and looks around (24-29 s)
+            var dog = Pivot(env, "Dog", new Vector3(-1.4f, 0f, -1.3f), new Vector3(0f, 60f, 0f));
+            var hips = Pivot(dog, "Dog Wiggle", new Vector3(0f, 0f, 0.15f));
+            P(hips, PrimitiveType.Capsule, "Dog Body", new Vector3(0f, 0.35f, -0.15f), new Vector3(0.22f, 0.25f, 0.22f), dogM, B.AlongZ);
+            for (int k = 0; k < 4; k++)
+                P(hips, PrimitiveType.Cube, $"Dog Leg {k}", new Vector3(k % 2 == 0 ? -0.07f : 0.07f, 0.13f, k < 2 ? 0f : -0.3f), new Vector3(0.05f, 0.26f, 0.05f), dogM);
+            var dogHead = Pivot(hips, "Dog Head", new Vector3(0f, 0.48f, 0.12f));
+            P(dogHead, PrimitiveType.Sphere, "Head", new Vector3(0f, 0.02f, 0.05f), new Vector3(0.16f, 0.15f, 0.2f), dogM);
+            P(dogHead, PrimitiveType.Sphere, "Nose", new Vector3(0f, 0f, 0.16f), new Vector3(0.05f, 0.04f, 0.05f), dark);
+            foreach (float ex in new[] { -0.06f, 0.06f })
+                P(dogHead, PrimitiveType.Cube, "Ear", new Vector3(ex, 0.07f, 0.02f), new Vector3(0.04f, 0.07f, 0.02f), dark, new Vector3(0f, 0f, ex < 0f ? 20f : -20f));
+            var tail = Pivot(hips, "Dog Tail", new Vector3(0f, 0.45f, -0.42f), new Vector3(-40f, 0f, 0f));
+            P(tail, PrimitiveType.Cube, "Tail", new Vector3(0f, 0f, -0.1f), new Vector3(0.03f, 0.03f, 0.2f), dogM);
+            Window(Sine(tail, 3f, Vector3.zero, new Vector3(0f, 45f, 0f)), 30f, 24f, 29f);
+            Window(Sine(hips, 3f, Vector3.zero, new Vector3(0f, -5f, 0f)), 30f, 24f, 29f);
+            Window(Sine(dogHead, 0.35f, Vector3.zero, new Vector3(8f, 35f, 0f)), 30f, 24f, 29f);
+            Src(tail, "dog tail"); Src(hips, "dog body"); Src(dogHead, "dog head");
+
+            // Hand: handheld vacuum on the side table: handle along y, nozzle along +z
+            var vac = Pivot(env, "Handheld Vacuum", new Vector3(0.35f, 0.86f, 0.62f), new Vector3(0f, -20f, 90f));
+            var vBody = Pivot(vac, "Vacuum Body", Vector3.zero);
+            P(vBody, PrimitiveType.Cube, "Vacuum Grip", Vector3.zero, new Vector3(0.035f, 0.12f, 0.045f), vacM);
+            P(vBody, PrimitiveType.Cylinder, "Motor", new Vector3(0f, 0.09f, 0.02f), new Vector3(0.08f, 0.05f, 0.08f), vacM, B.AlongZ);
+            P(vBody, PrimitiveType.Cylinder, "Dust Bin", new Vector3(0f, 0.09f, 0.12f), new Vector3(0.085f, 0.05f, 0.085f), binM, B.AlongZ);
+            P(vBody, PrimitiveType.Cube, "Nozzle", new Vector3(0f, 0.08f, 0.24f), new Vector3(0.05f, 0.03f, 0.12f), vacM);
+            var vane = Pivot(vBody, "Bin Vane", new Vector3(0f, 0.09f, 0.072f));
+            P(vane, PrimitiveType.Cube, "Vane", Vector3.zero, new Vector3(0.07f, 0.012f, 0.004f), vaneM);
+            P(vane, PrimitiveType.Cube, "Vane 2", Vector3.zero, new Vector3(0.004f, 0.07f, 0.012f), vaneM);
+            Tool(vac, 1.2f);
+            Rattle(vBody, 22f, new Vector3(0.0012f, 0.0012f, 0.0015f), new Vector3(0.6f, 0.6f, 0.3f), 4f, 231);
+            Spin(vane, Vector3.forward, 8f);
+            Src(vBody, "handheld vacuum"); Src(vane, "vacuum vane");
+
+            c.viewer.keys = new[] { K(0f, 0f, 20f) };
+            End(c, SceneDir + "/LivingRoom.unity", "Living room\n" + Controls, new Vector3(-1.8f, 2.1f, 2.98f), Quaternion.identity);
+        }
+
+        /// <summary>
+        /// Hand: a massage gun on the shelf (trigger: the head hammers back and forth). Background, 30 s loop: someone
+        /// running on the treadmill (front, 1-8 s), rowing (left, 9-15 s), curling dumbbells (behind, 16-22 s), the
+        /// oscillating stand fan speeding up and down (right, 23-29 s).
+        /// </summary>
+        static void BuildGym()
+        {
+            var c = Begin("Gym", new Color(0.5f, 0.5f, 0.55f), 1.6f, 55f);
+            var env = c.env;
+            var floorM = c.M("Rubber Floor", new Color(0.22f, 0.23f, 0.25f), "noise", 14, 14);
+            var wallM = c.M("Gym Wall", new Color(0.75f, 0.78f, 0.8f), "noise", 4, 2);
+            var shelfM = c.M("Gym Shelf", new Color(0.4f, 0.42f, 0.45f), "noise", 2, 2);
+            var machine = c.M("Machine Black", new Color(0.12f, 0.12f, 0.14f), "noise", 2, 2);
+            var belt = c.M("Treadmill Belt", new Color(0.2f, 0.2f, 0.2f), "stripes", 1, 8);
+            var steel = c.M("Gym Steel", new Color(0.7f, 0.72f, 0.75f), "rings", 1, 1);
+            var skin = c.M("Skin", new Color(0.86f, 0.66f, 0.53f), "plain");
+            var pants = c.M("Gym Pants", new Color(0.15f, 0.15f, 0.2f), "noise", 1, 2);
+            var runnerM = c.M("Runner Shirt", new Color(0.9f, 0.3f, 0.2f), "noise", 1, 2);
+            var rowerM = c.M("Rower Shirt", new Color(0.2f, 0.6f, 0.8f), "noise", 1, 2);
+            var lifterM = c.M("Lifter Shirt", new Color(0.3f, 0.7f, 0.3f), "noise", 1, 2);
+            var fanM = c.M("Fan White", new Color(0.9f, 0.9f, 0.92f), "noise", 2, 2);
+            var gunM = c.M("Massage Gun Grey", new Color(0.35f, 0.37f, 0.4f), "noise", 2, 2);
+            var headM = c.M("Massage Head", new Color(0.95f, 0.45f, 0.15f), "checker", 2, 2);
+
+            // Room: x -4 .. 4, z -3.5 .. 4, ceiling 3.2
+            Solid(env, PrimitiveType.Cube, "Floor", new Vector3(0f, -0.05f, 0.25f), new Vector3(8f, 0.1f, 7.5f), floorM);
+            Solid(env, PrimitiveType.Cube, "Ceiling", new Vector3(0f, 3.25f, 0.25f), new Vector3(8f, 0.1f, 7.5f), wallM);
+            Solid(env, PrimitiveType.Cube, "Wall Front", new Vector3(0f, 1.6f, 4.05f), new Vector3(8f, 3.2f, 0.1f), wallM);
+            Solid(env, PrimitiveType.Cube, "Wall Back", new Vector3(0f, 1.6f, -3.55f), new Vector3(8f, 3.2f, 0.1f), wallM);
+            Solid(env, PrimitiveType.Cube, "Wall Left", new Vector3(-4.05f, 1.6f, 0.25f), new Vector3(0.1f, 3.2f, 7.5f), wallM);
+            Solid(env, PrimitiveType.Cube, "Wall Right", new Vector3(4.05f, 1.6f, 0.25f), new Vector3(0.1f, 3.2f, 7.5f), wallM);
+
+            // Shelf in front (top at 0.9 m)
+            Solid(env, PrimitiveType.Cube, "Shelf", new Vector3(0f, 0.45f, 0.75f), new Vector3(1.4f, 0.9f, 0.5f), shelfM);
+
+            // Front: treadmill with a runner facing away (1-8 s): 1.4 strides/s, knees and elbows bent, the body bobbing
+            // twice per stride, the belt rollers turning
+            var tread = Pivot(env, "Treadmill", new Vector3(0f, 0f, 3f));
+            P(tread, PrimitiveType.Cube, "Treadmill Deck", new Vector3(0f, 0.1f, 0f), new Vector3(0.8f, 0.2f, 1.8f), machine);
+            P(tread, PrimitiveType.Cube, "Treadmill Belt", new Vector3(0f, 0.205f, 0f), new Vector3(0.6f, 0.01f, 1.7f), belt);
+            P(tread, PrimitiveType.Cube, "Treadmill Console", new Vector3(0f, 1.2f, 0.85f), new Vector3(0.8f, 0.3f, 0.08f), machine);
+            foreach (float px in new[] { -0.38f, 0.38f })
+                P(tread, PrimitiveType.Cube, "Handrail Post", new Vector3(px, 0.65f, 0.8f), new Vector3(0.04f, 0.9f, 0.04f), steel);
+            foreach (float rz in new[] { -0.85f, 0.85f })
+            {
+                var roller = Pivot(tread, "Belt Roller", new Vector3(0f, 0.16f, rz));
+                P(roller, PrimitiveType.Cylinder, "Roller", Vector3.zero, new Vector3(0.08f, 0.32f, 0.08f), steel, new Vector3(0f, 0f, 90f));
+                P(roller, PrimitiveType.Cube, "Roller Mark", new Vector3(0f, 0.04f, 0f), new Vector3(0.62f, 0.01f, 0.02f), belt);
+                Window(Spin(roller, Vector3.right, -4f), 30f, 1f, 8f);
+            }
+            var runner = Person(tread, "Runner", new Vector3(0f, 0.2f, 0f), 0f, runnerM, pants, skin);
+            Bend(runner.torso, 8f); Bend(runner.elbowL, -85f); Bend(runner.elbowR, -85f); Bend(runner.kneeL, 40f); Bend(runner.kneeR, 40f);
+            const float stride = 1.4f;
+            Window(Sine(runner.legL, stride, Vector3.zero, new Vector3(35f, 0f, 0f)), 30f, 1f, 8f);
+            Window(Sine(runner.legR, stride, Vector3.zero, new Vector3(35f, 0f, 0f), 0.5f), 30f, 1f, 8f);
+            Window(Sine(runner.kneeL, stride, Vector3.zero, new Vector3(35f, 0f, 0f), 0.75f), 30f, 1f, 8f);
+            Window(Sine(runner.kneeR, stride, Vector3.zero, new Vector3(35f, 0f, 0f), 0.25f), 30f, 1f, 8f);
+            Window(Sine(runner.armL, stride, Vector3.zero, new Vector3(35f, 0f, 0f), 0.5f), 30f, 1f, 8f);
+            Window(Sine(runner.armR, stride, Vector3.zero, new Vector3(35f, 0f, 0f)), 30f, 1f, 8f);
+            Window(Sine(runner.root, 2f * stride, new Vector3(0f, 0.03f, 0f), new Vector3(0f, 3f, 0f)), 30f, 1f, 8f);
+            Src(runner.root, "runner body"); Src(runner.kneeL, "runner shin L"); Src(runner.kneeR, "runner shin R");
+            Src(runner.elbowL, "runner forearm L"); Src(runner.elbowR, "runner forearm R");
+
+            // Left: rowing machine side-on (9-15 s, 2 s strokes): legs push the seat back, the body swings back, the arms
+            // pull last; on the way forward the other way round
+            var rowM = Pivot(env, "Rowing Machine", new Vector3(-2.2f, 0f, 0.3f), new Vector3(0f, 90f, 0f));
+            P(rowM, PrimitiveType.Cube, "Rail", new Vector3(0f, 0.25f, 0f), new Vector3(0.12f, 0.06f, 2f), steel);
+            P(rowM, PrimitiveType.Cube, "Rail Foot", new Vector3(0f, 0.12f, -0.95f), new Vector3(0.4f, 0.24f, 0.08f), machine);
+            P(rowM, PrimitiveType.Cube, "Foot Plate", new Vector3(0f, 0.35f, 0.75f), new Vector3(0.3f, 0.2f, 0.04f), machine, new Vector3(-30f, 0f, 0f));
+            var flyH = Pivot(rowM, "Flywheel", new Vector3(0f, 0.4f, 0.95f));
+            P(flyH, PrimitiveType.Cylinder, "Flywheel Housing", Vector3.zero, new Vector3(0.45f, 0.06f, 0.45f), machine, new Vector3(0f, 0f, 90f));
+            P(flyH, PrimitiveType.Cube, "Fan Vane", new Vector3(0.035f, 0f, 0f), new Vector3(0.01f, 0.4f, 0.06f), steel);
+            Window(Spin(flyH, Vector3.right, 2f), 30f, 9f, 15f);
+            var seat = Pivot(rowM, "Rower Seat", new Vector3(0f, 0.3f, -0.25f));
+            P(seat, PrimitiveType.Cube, "Seat", Vector3.zero, new Vector3(0.3f, 0.06f, 0.3f), machine);
+            var lean = Pivot(seat, "Rower Back", new Vector3(0f, 0.05f, 0f), new Vector3(10f, 0f, 0f));
+            P(lean, PrimitiveType.Capsule, "Rower Torso", new Vector3(0f, 0.32f, 0f), new Vector3(0.4f, 0.3f, 0.26f), rowerM);
+            P(lean, PrimitiveType.Sphere, "Rower Head", new Vector3(0f, 0.8f, 0f), new Vector3(0.21f, 0.24f, 0.22f), skin);
+            var shoulders = Pivot(lean, "Rower Shoulders", new Vector3(0f, 0.55f, 0f), new Vector3(-80f, 0f, 0f));
+            P(shoulders, PrimitiveType.Cube, "Upper Arms", new Vector3(0f, -0.15f, 0f), new Vector3(0.5f, 0.3f, 0.08f), rowerM);
+            var elbows = Pivot(shoulders, "Rower Elbows", new Vector3(0f, -0.3f, 0f));
+            P(elbows, PrimitiveType.Cube, "Forearms", new Vector3(0f, -0.13f, 0f), new Vector3(0.5f, 0.26f, 0.07f), skin);
+            P(elbows, PrimitiveType.Cube, "Handle", new Vector3(0f, -0.28f, 0f), new Vector3(0.5f, 0.03f, 0.03f), machine);
+            var thighs = Pivot(seat, "Rower Thighs", new Vector3(0f, 0.05f, 0.05f), new Vector3(-60f, 0f, 0f));
+            P(thighs, PrimitiveType.Cube, "Thighs", new Vector3(0f, 0f, 0.21f), new Vector3(0.3f, 0.14f, 0.42f), pants);
+            var shins = Pivot(thighs, "Rower Shins", new Vector3(0f, 0f, 0.42f), new Vector3(100f, 0f, 0f));
+            P(shins, PrimitiveType.Cube, "Shins", new Vector3(0f, 0f, 0.21f), new Vector3(0.26f, 0.12f, 0.42f), pants);
+            const float stroke = 0.5f;
+            Window(Sine(seat, stroke, new Vector3(0f, 0f, -0.3f), Vector3.zero), 30f, 9f, 15f);
+            Window(Sine(thighs, stroke, Vector3.zero, new Vector3(40f, 0f, 0f)), 30f, 9f, 15f);
+            Window(Sine(shins, stroke, Vector3.zero, new Vector3(-60f, 0f, 0f)), 30f, 9f, 15f);
+            Window(Sine(lean, stroke, Vector3.zero, new Vector3(-22f, 0f, 0f), 0.08f), 30f, 9f, 15f);
+            Window(Sine(shoulders, stroke, Vector3.zero, new Vector3(35f, 0f, 0f), 0.16f), 30f, 9f, 15f);
+            Window(Sine(elbows, stroke, Vector3.zero, new Vector3(-60f, 0f, 0f), 0.16f), 30f, 9f, 15f);
+            Src(seat, "rower seat"); Src(lean, "rower back"); Src(elbows, "rower arms"); Src(shins, "rower legs"); Src(flyH, "rowing flywheel");
+
+            // Behind: dumbbell curls facing the user, arms taking turns: the upper arm stays, the forearm curls (16-22 s)
+            var lifter = Person(env, "Lifter", new Vector3(0.3f, 0f, -2.1f), 0f, lifterM, pants, skin);
+            foreach (var e in new[] { lifter.elbowL, lifter.elbowR })
+            {
+                P(e, PrimitiveType.Cylinder, "Dumbbell Bar", new Vector3(0f, -0.3f, 0f), new Vector3(0.03f, 0.09f, 0.03f), steel, new Vector3(0f, 0f, 90f));
+                foreach (float bx in new[] { -0.08f, 0.08f })
+                    P(e, PrimitiveType.Cylinder, "Dumbbell Plate", new Vector3(bx, -0.3f, 0f), new Vector3(0.09f, 0.02f, 0.09f), machine, new Vector3(0f, 0f, 90f));
+                Bend(e, -75f);
+            }
+            Window(Sine(lifter.elbowL, 0.5f, Vector3.zero, new Vector3(-60f, 0f, 0f), 0.75f), 30f, 16f, 22f);
+            Window(Sine(lifter.elbowR, 0.5f, Vector3.zero, new Vector3(-60f, 0f, 0f), 0.25f), 30f, 16f, 22f);
+            Window(Sine(lifter.torso, 0.5f, Vector3.zero, new Vector3(0f, 0f, 2f)), 30f, 16f, 22f);
+            Src(lifter.elbowL, "curl forearm L"); Src(lifter.elbowR, "curl forearm R");
+
+            // Right: stand fan facing the user (23-29 s): the blades speed up to 6 rev/s and down, the head turns side to side
+            var sFan = Pivot(env, "Stand Fan", new Vector3(1.8f, 0f, 0.4f), new Vector3(0f, -90f, 0f));
+            P(sFan, PrimitiveType.Cylinder, "Fan Base", new Vector3(0f, 0.02f, 0f), new Vector3(0.4f, 0.02f, 0.4f), fanM);
+            P(sFan, PrimitiveType.Cylinder, "Fan Pole", new Vector3(0f, 0.6f, 0f), new Vector3(0.04f, 0.6f, 0.04f), fanM);
+            var sHead = Pivot(sFan, "Fan Head", new Vector3(0f, 1.25f, 0f));
+            P(sHead, PrimitiveType.Cylinder, "Motor", new Vector3(0f, 0f, -0.08f), new Vector3(0.14f, 0.08f, 0.14f), fanM, B.AlongZ);
+            var sBlades = Pivot(sHead, "Fan Blades", new Vector3(0f, 0f, 0.03f));
+            P(sBlades, PrimitiveType.Cylinder, "Blade Hub", Vector3.zero, new Vector3(0.07f, 0.02f, 0.07f), steel, B.AlongZ);
+            for (int k = 0; k < 3; k++)
+                P(sBlades, PrimitiveType.Cube, $"Blade {k}", Quaternion.Euler(0f, 0f, k * 120f) * new Vector3(0f, 0.16f, 0f), new Vector3(0.16f, 0.3f, 0.01f), k == 0 ? headM : gunM, new Vector3(0f, 15f, k * 120f));
+            var sBladesFast = SpinUp(sBlades, "Fan Blades Fast", Vector3.forward, 0.7f, 2f, 23f, 29f, 1.2f);
+            Window(Sine(sHead, 0.15f, Vector3.zero, new Vector3(0f, 40f, 0f)), 30f, 23f, 29f).gateRampSec = 1f;
+            Src(sBladesFast, "fan blades"); Src(sHead, "fan head");
+
+            // Hand: massage gun on the shelf: handle along y, the head hammering along +z
+            var gun = Pivot(env, "Massage Gun", new Vector3(0.2f, 0.96f, 0.65f), new Vector3(0f, 15f, 90f));
+            var gBody = Pivot(gun, "Massage Gun Body", Vector3.zero);
+            P(gBody, PrimitiveType.Cube, "Gun Grip", Vector3.zero, new Vector3(0.035f, 0.13f, 0.045f), gunM);
+            P(gBody, PrimitiveType.Cylinder, "Gun Barrel", new Vector3(0f, 0.1f, 0.04f), new Vector3(0.07f, 0.08f, 0.07f), gunM, B.AlongZ);
+            var piston = Pivot(gBody, "Piston", new Vector3(0f, 0.1f, 0.14f));
+            P(piston, PrimitiveType.Cylinder, "Shaft", Vector3.zero, new Vector3(0.015f, 0.03f, 0.015f), steel, B.AlongZ);
+            P(piston, PrimitiveType.Sphere, "Ball Head", new Vector3(0f, 0f, 0.04f), Vector3.one * 0.045f, headM);
+            Tool(gun, 1f);
+            Sine(piston, 18f, new Vector3(0f, 0f, 0.008f), Vector3.zero);
+            Rattle(gBody, 18f, new Vector3(0.001f, 0.001f, 0.0015f), new Vector3(0.4f, 0.4f, 0.2f), 3f, 251);
+            Src(piston, "massage gun head"); Src(gBody, "massage gun");
+
+            c.viewer.keys = new[] { K(0f, 0f, 20f) };
+            End(c, SceneDir + "/Gym.unity", "Gym\n" + Controls, new Vector3(-2.2f, 2.4f, 3.98f), Quaternion.identity);
         }
     }
 }

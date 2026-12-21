@@ -37,7 +37,7 @@ namespace HapticLens
 
         const int UiLayer = 5;
         const int PlotW = 256, PlotH = 64;
-        const int Views = RegionLens.RenderCount; // one tile per rendered image
+        const int Views = RegionLens.AroundFirst + RegionLens.AroundCount; // one tile per image of Eye, Hand, Around (not Near)
         static readonly Color Yellow = new Color(1f, 0.85f, 0.29f);
         static readonly Color Dim = new Color(0.32f, 0.32f, 0.34f, 1f);
         static readonly Color32 Dropped = new Color32(150, 0, 0, 150);
@@ -111,6 +111,9 @@ namespace HapticLens
                 case RegionCondition.Eye: return RegionLens.IsEyeView(view) || RegionLens.IsHandView(view);
                 case RegionCondition.Hand: return RegionLens.IsHandView(view);
                 case RegionCondition.Around: return RegionLens.IsAroundView(view);
+                case RegionCondition.Nearest:
+                case RegionCondition.GazeLock:
+                case RegionCondition.Approach: return RegionLens.IsHandView(view) || RegionLens.IsEyeView(view); // the Eye tile shows the target image
                 default: return RegionLens.IsHandView(view) || RegionLens.IsAroundView(view);
             }
         }
@@ -119,6 +122,7 @@ namespace HapticLens
         bool Member(RegionCondition c, int v, RegionLens lens)
         {
             if (!InCondition(c, v)) return false;
+            if (RegionLens.IsTargetCondition(c) && RegionLens.IsEyeView(v)) return lens.Target(c) != null;
             if (!RegionLens.IsHandView(v)) return true;
             var hand = RegionLens.HandOf(v);
             if (lens.HeldBy(hand) == null) return false;
@@ -301,14 +305,18 @@ namespace HapticLens
             {
                 var hand = h == 0 ? HapticHand.Left : HapticHand.Right;
                 var held = visible ? lens.HeldBy(hand) : null;
+                // Target conditions: the ring of an empty hand (the right one if both are empty) marks the target
+                bool near = held == null && visible && RegionLens.IsTargetCondition(sel) && lens.Target(sel) != null
+                            && (h == 1 || lens.heldRight != null);
+                if (near) held = lens.Target(sel);
                 bool ring = held != null && showHandSphere
                             && !(h == 0 && lens.heldLeft == lens.heldRight); // one ring for an object in both hands
                 if (_ring[h].gameObject.activeSelf != ring) _ring[h].gameObject.SetActive(ring);
                 if (!ring) continue;
-                Vector3 hc = lens.HeldCenter(hand);
+                Vector3 hc = near ? lens.TargetCenter(sel) : lens.HeldCenter(hand);
                 _ring[h].SetPositionAndRotation(hc, Quaternion.LookRotation(hc - head.transform.position, head.transform.up));
-                _ring[h].localScale = Vector3.one * (lens.HeldRadius(hand) * 1.1f);
-                bool used = sel == RegionCondition.Hand || sel == RegionCondition.World || (sel == RegionCondition.Eye && Sees(hand))
+                _ring[h].localScale = Vector3.one * ((near ? lens.TargetRadius(sel) : lens.HeldRadius(hand)) * 1.1f);
+                bool used = sel == RegionCondition.Hand || sel == RegionCondition.World || RegionLens.IsTargetCondition(sel) || (sel == RegionCondition.Eye && Sees(hand))
                             || (sel == RegionCondition.Switch && (h == 0 ? controller.SwitchWeightLeft : controller.SwitchWeightRight) >= 0.5f);
                 Color rc = used ? Yellow : new Color(1f, 0.3f, 0.3f);
                 _ringLine[h].startColor = rc;
@@ -321,18 +329,23 @@ namespace HapticLens
             for (int i = 0; i < Views; i++)
             {
                 bool member = Member(sel, i, lens);
-                var tex = lens.Image(i);
+                // Target conditions: the Eye tile shows the target camera with its box
+                bool nearTile = RegionLens.IsTargetCondition(sel) && RegionLens.IsEyeView(i);
+                int img = nearTile ? RegionLens.TargetFirst + RegionLens.TargetIndex(sel) : i;
+                var tex = lens.Image(img);
                 if (_tileMat[i] != null)
                 {
                     if (_tileMat[i].mainTexture != tex) _tileMat[i].mainTexture = tex;
                     _tileMat[i].color = member ? Color.white : Dim;
                 }
                 if (_frame[i].enabled != member) _frame[i].enabled = member;
-                UpdateMask(i, lens.Mask(i), lens.MaskMatrix(i), lens.MaskMatrix2(i), lens.Size);
-                float s = controller.ViewSignal[i];
+                UpdateMask(i, lens.Mask(img), lens.MaskMatrix(img), lens.MaskMatrix2(img), lens.Size);
+                float s = controller.ViewSignal[img];
                 string col = member ? "#ffd84a" : "#8a8a8a";
                 string val = s < 0f ? "" : $"  <color=#5ac8ff>{s:0.00}</color>";
-                if (RegionLens.IsEyeView(i))
+                if (nearTile)
+                    _caption[i].text = $"<color={col}>{sel}</color>  <color=#9a9a9a>{(lens.Target(sel) != null ? $"{lens.Target(sel).name} {lens.TargetDistance(sel):0.0} m" : "none")}</color>{val}";
+                else if (RegionLens.IsEyeView(i))
                     _caption[i].text = $"<color={col}>Eye</color>  <color=#9a9a9a>{controller.EyeShare * 100f:0}% on screen</color>{val}";
                 else if (RegionLens.IsHandView(i))
                 {

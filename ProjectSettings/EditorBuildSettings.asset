@@ -20,6 +20,24 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/HapticLens/Scenarios/Workshop.unity
     guid: 436ac9cee973e8e40880eeea461d0fcb
+  - enabled: 1
+    path: Assets/Scenes/Experiment_Seongwon/Seongwon_RailwaySite.unity
+    guid: d1922cc9203cdb94fae433f4e51408e4
+  - enabled: 1
+    path: Assets/Scenes/Experiment_Seongwon/Seongwon_ShootingRange.unity
+    guid: 305965a1b6ce54d48bb9fb9d44cc0faf
+  - enabled: 1
+    path: Assets/Scenes/Experiment_Seongwon/Seongwon_Workshop.unity
+    guid: 3061f0f172f0062468fd05bc8e4778c9
+  - enabled: 1
+    path: Assets/Scenes/Experiment_Seongwon/Seongwon_Laundry.unity
+    guid: 8a7269fcda6bbbc4c99f98153f7c7575
+  - enabled: 1
+    path: Assets/Scenes/Experiment_Seongwon/Seongwon_LivingRoom.unity
+    guid: fdd4e57f131a99e4bb1949f324a6e121
+  - enabled: 1
+    path: Assets/Scenes/Experiment_Seongwon/Seongwon_Gym.unity
+    guid: 8f99de3c635e17b44a9f21b32985fbf2
   m_configObjects:
     com.unity.xr.management.loader_settings: {fileID: 11400000, guid: c99b8870c4df2024fb38a0404b94f1aa, type: 2}
     com.unity.xr.openxr.settings4: {fileID: 11400000, guid: f91fbb6473fcbdf41a6d39a9fb584643, type: 2}
