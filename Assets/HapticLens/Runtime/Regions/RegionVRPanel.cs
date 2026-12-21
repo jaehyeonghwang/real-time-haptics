@@ -103,7 +103,7 @@ namespace HapticLens
         void OnFrame(HapticFrame f) => _plot?.Push(f);
 
         /// <summary>Is analysis view v part of condition c? (Eye = eye view + held-object views of what is in view, Hand =
-        /// held-object views, Around = around views, World = Hand + Around.)</summary>
+        /// held-object views, Around = around views, World and Switch = Hand + Around.)</summary>
         public static bool InCondition(RegionCondition c, int view)
         {
             switch (c)
@@ -308,7 +308,8 @@ namespace HapticLens
                 Vector3 hc = lens.HeldCenter(hand);
                 _ring[h].SetPositionAndRotation(hc, Quaternion.LookRotation(hc - head.transform.position, head.transform.up));
                 _ring[h].localScale = Vector3.one * (lens.HeldRadius(hand) * 1.1f);
-                bool used = sel == RegionCondition.Hand || sel == RegionCondition.World || (sel == RegionCondition.Eye && Sees(hand));
+                bool used = sel == RegionCondition.Hand || sel == RegionCondition.World || (sel == RegionCondition.Eye && Sees(hand))
+                            || (sel == RegionCondition.Switch && (h == 0 ? controller.SwitchWeightLeft : controller.SwitchWeightRight) >= 0.5f);
                 Color rc = used ? Yellow : new Color(1f, 0.3f, 0.3f);
                 _ringLine[h].startColor = rc;
                 _ringLine[h].endColor = rc;

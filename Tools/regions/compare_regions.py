@@ -1,4 +1,4 @@
-"""Compare the four region conditions (Eye, Hand, Around, World) of a RegionHapticsController log.
+"""Compare the region conditions (Eye, Hand, Around, World and, in newer logs, Switch) of a RegionHapticsController log.
 
 For each regions_*.csv given (or found in the default log folder) it writes, next to --out:
   <scenario>_timeline.png  per condition: the vibration amplitude and that region's ground-truth speed (both 0..1)
@@ -19,8 +19,14 @@ import sys
 import numpy as np
 import pandas as pd
 
-CONDS = ["eye", "hand", "around", "world"]
-NAMES = {"eye": "Eye", "hand": "Hand", "around": "Around", "world": "World"}
+CONDS = ["eye", "hand", "around", "world", "switch"]
+NAMES = {"eye": "Eye", "hand": "Hand", "around": "Around", "world": "World", "switch": "Switch"}
+# conditions made of other conditions: their correlation with their own parts is not a confusion
+PARTS = {"world": ("hand", "around"), "switch": ("hand", "around")}
+
+
+def related(a, b):
+    return b in PARTS.get(a, ()) or a in PARTS.get(b, ()) or (a in PARTS and b in PARTS)
 SIG = "#257de0"   # categorical slot 1
 GT = "#f47230"    # categorical slot 2
 INK, INK2, GRID = "#191919", "#666666", "#e6e6e6"
@@ -66,11 +72,11 @@ def style(ax):
     ax.set_axisbelow(True)
 
 
-def timeline(df, scen, truth, out):
+def timeline(df, scen, truth, out, conds):
     import matplotlib.pyplot as plt
     t = df["scene_time"].to_numpy()
-    fig, axes = plt.subplots(4, 1, figsize=(11, 7.5), sharex=True)
-    for ax, c in zip(axes, CONDS):
+    fig, axes = plt.subplots(len(conds), 1, figsize=(11, 1.9 * len(conds)), sharex=True)
+    for ax, c in zip(axes, conds):
         g = df[f"gt_{truth}_{c}"].to_numpy()
         gmax = np.nanmax(g) if np.nanmax(g) > 0 else 1.0
         ax.plot(t, g / gmax, color=GT, linewidth=1.5)
@@ -89,19 +95,20 @@ def timeline(df, scen, truth, out):
     plt.close(fig)
 
 
-def specificity(mat, scen, truth, out):
+def specificity(mat, scen, truth, out, conds):
     import matplotlib.pyplot as plt
     from matplotlib.colors import LinearSegmentedColormap
     cmap = LinearSegmentedColormap.from_list("div", ["#f47230", "#efefef", "#257de0"])
     fig, ax = plt.subplots(figsize=(5.2, 4.4))
     ax.imshow(mat, cmap=cmap, vmin=-1, vmax=1)
-    for i in range(4):
-        for j in range(4):
+    n = len(conds)
+    for i in range(n):
+        for j in range(n):
             v = mat[i, j]
             ax.text(j, i, "–" if np.isnan(v) else f"{v:.2f}", ha="center", va="center",
                     color=INK, fontsize=10, fontweight="bold" if i == j else "normal")
-    ax.set_xticks(range(4), [NAMES[c] for c in CONDS])
-    ax.set_yticks(range(4), [NAMES[c] for c in CONDS])
+    ax.set_xticks(range(n), [NAMES[c] for c in conds])
+    ax.set_yticks(range(n), [NAMES[c] for c in conds])
     ax.set_xlabel(f"ground-truth {truth} of region", color=INK2, fontsize=9)
     ax.set_ylabel("condition signal", color=INK2, fontsize=9)
     ax.tick_params(colors=INK, length=0)
@@ -135,15 +142,16 @@ def main():
             continue
         scen = str(df["scenario"].iloc[0])
         dt = float(np.median(np.diff(df["scene_time"])))
-        mat = np.full((4, 4), np.nan)
-        lags = np.zeros((4, 4))
-        for i, c in enumerate(CONDS):
-            for j, r in enumerate(CONDS):
+        conds = [c for c in CONDS if f"sig_{c}" in df.columns]  # older logs have no Switch
+        n = len(conds)
+        mat = np.full((n, n), np.nan)
+        lags = np.zeros((n, n))
+        for i, c in enumerate(conds):
+            for j, r in enumerate(conds):
                 mat[i, j], lags[i, j] = lagged_corr(df[f"sig_{c}"].to_numpy(), df[f"gt_{a.truth}_{r}"].to_numpy(), dt, a.max_lag)
-        for i, c in enumerate(CONDS):
+        for i, c in enumerate(conds):
             amp = df[f"amp_{c}"].to_numpy()
-            others = [mat[i, j] for j in range(4) if j != i and not (CONDS[i] == "world" and CONDS[j] in ("hand", "around"))
-                      and not (CONDS[j] == "world" and CONDS[i] in ("hand", "around"))]
+            others = [mat[i, j] for j in range(n) if j != i and not related(conds[i], conds[j])]
             rows.append({
                 "scenario": scen, "condition": NAMES[c], "rows": len(df), "dt": round(dt, 4),
                 "mean_amp": round(float(amp.mean()), 3), "active_frac": round(float((amp > 0.15).mean()), 3),
@@ -153,8 +161,8 @@ def main():
             })
         if not a.no_plots:
             name = scen.replace(" ", "_")
-            timeline(df, scen, a.truth, os.path.join(a.out, f"{name}_timeline.png"))
-            specificity(mat, scen, a.truth, os.path.join(a.out, f"{name}_specificity.png"))
+            timeline(df, scen, a.truth, os.path.join(a.out, f"{name}_timeline.png"), conds)
+            specificity(mat, scen, a.truth, os.path.join(a.out, f"{name}_specificity.png"), conds)
         print(f"{scen}: {len(df)} rows from {p}")
     res = pd.DataFrame(rows)
     res.to_csv(os.path.join(a.out, "summary.csv"), index=False)

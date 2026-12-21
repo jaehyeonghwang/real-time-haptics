@@ -4,7 +4,7 @@ using UnityEngine.Rendering;
 
 namespace HapticLens
 {
-    /// <summary>The four scene regions whose motion can drive the vibration.</summary>
+    /// <summary>The scene regions whose motion can drive the vibration (Switch: Hand or Around, by what each hand does).</summary>
     public enum RegionCondition
     {
         /// <summary>Motion inside what the user sees (the head camera's real view).</summary>
@@ -15,6 +15,9 @@ namespace HapticLens
         Around,
         /// <summary>Hand + Around.</summary>
         World,
+        /// <summary>Per hand, switched by what that hand does: its Hand region while its tool runs (and a moment after),
+        /// otherwise the Around of its side. Hand and Around take turns instead of being combined as in World.</summary>
+        Switch,
     }
 
     /// <summary>

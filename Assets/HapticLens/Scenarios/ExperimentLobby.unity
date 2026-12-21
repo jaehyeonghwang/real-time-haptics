@@ -263,7 +263,7 @@ MonoBehaviour:
   participant: 1
   firstTrial: 1
   repetitions: 1
-  runConditions: 01010101
+  runConditions: 0101000101
   practice: 1
   loopsPerTrial: 0
   trialSec: 60

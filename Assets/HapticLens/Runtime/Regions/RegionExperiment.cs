@@ -13,11 +13,13 @@ using UnityEngine.InputSystem;
 namespace HapticLens
 {
     /// <summary>
-    /// Runs the region comparison as an experiment (within subjects: 4 conditions x 3 scenes).
+    /// Runs the region comparison as an experiment (within subjects: the conditions that are on x 3 scenes; default
+    /// Eye, Hand, World, Switch - Around is off).
     /// <list type="bullet">
     /// <item>Plan from the participant number: scene order from the 6 orders of 3 scenes (balanced over 6 participants),
-    /// condition order in each scene block from a 4 x 4 balanced Latin square (Williams), shifted per block; with more
-    /// repetitions the next pass runs the row backwards. Optional practice trial (no vibration) before each scene block.</item>
+    /// condition order in each scene block from a balanced design for the conditions that are on (four: 4 x 4 Williams;
+    /// three: all 6 orders, Williams for an odd number), its row chosen by participant and scene; with more repetitions
+    /// the next pass runs the row backwards. Optional practice trial (no vibration) before each scene block.</item>
     /// <item>Trial: the scene is loaded fresh (its background loop starts at 0), the condition is set and locked, the
     /// panel, toasts, condition keys and scene keys are off (the participant does not know the condition), the haptics
     /// log is named after participant / trial / condition. After loopsPerTrial background loops (else trialSec) the lobby comes back.</item>
@@ -68,9 +70,9 @@ namespace HapticLens
         [Tooltip("Resume a session: first trial to run (1-based, as numbered in plan.csv).")]
         public int firstTrial = 1;
         [Range(1, 3)] public int repetitions = 1;
-        [Tooltip("Conditions to run (Eye, Hand, Around, World). Others are left out of the plan, which keeps the order and " +
-                 "trial numbers of the full plan: a redo of some conditions lines up with the first session.")]
-        public bool[] runConditions = { true, true, true, true };
+        [Tooltip("Conditions to run (Eye, Hand, Around, World, Switch). The plan is a balanced design for the conditions " +
+                 "that are on (four: Williams 4 x 4; three: all six orders). Default: Eye, Hand, World, Switch (Around off).")]
+        public bool[] runConditions = (bool[])DefaultSet.Clone();
         [Tooltip("A trial without vibration before each scene block, to learn the tools.")]
         public bool practice = true;
         [Tooltip("Trial length in background loops of the scene (the work / rest cue complements itself on every second " +
@@ -135,6 +137,13 @@ namespace HapticLens
         {
             new[] { 0, 1, 3, 2 }, new[] { 1, 2, 0, 3 }, new[] { 2, 3, 1, 0 }, new[] { 3, 0, 2, 1 },
         };
+        // Williams design for 3 conditions (odd: two Latin squares = all 6 orders): each condition twice in each
+        // position, each one follows every other twice. Indices into the list of conditions that are run.
+        static readonly int[][] ConditionOrders3 =
+        {
+            new[] { 0, 1, 2 }, new[] { 1, 2, 0 }, new[] { 2, 0, 1 },
+            new[] { 2, 1, 0 }, new[] { 0, 2, 1 }, new[] { 1, 0, 2 },
+        };
 
         State _state = State.Setup;
         List<Trial> _plan = new List<Trial>();
@@ -172,8 +181,21 @@ namespace HapticLens
 
         // ------------------------------------------------------------------ plan
 
-        public static List<Trial> MakePlan(int participant, int sceneCount, int repetitions, bool practice)
+        /// <summary>
+        /// Plan of a participant for the given conditions (all when null). The condition order of each scene block comes
+        /// from a balanced design for that number of conditions: Williams 4 x 4 for four, all six orders (Williams for an
+        /// odd number) for three, a rotation otherwise. The row is taken by (participant + scene), so every scene gets
+        /// every row over 4 (four conditions) or 6 (three) participants and the blocks of one participant differ; scene
+        /// orders repeat every 6 participants, so four conditions are complete over 12, three over 6.
+        /// </summary>
+        public static List<Trial> MakePlan(int participant, int sceneCount, int repetitions, bool practice, IList<RegionCondition> conditions = null)
         {
+            var conds = new List<RegionCondition>();
+            if (conditions == null || conditions.Count == 0)
+                for (int c = 0; c < RegionHapticsController.ConditionCount; c++) conds.Add((RegionCondition)c);
+            else conds.AddRange(conditions);
+            int n = conds.Count;
+
             var plan = new List<Trial>();
             int p = Mathf.Max(0, participant - 1);
             int[] sceneOrder = new int[sceneCount];
@@ -183,17 +205,28 @@ namespace HapticLens
             {
                 if (practice)
                     plan.Add(new Trial { number = plan.Count + 1, block = b + 1, sceneIndex = sceneOrder[b], practice = true, condition = RegionCondition.World, repetition = 0 });
+                // Row by scene: every scene gets every order over the participants (the blocks of one participant differ).
+                int[] row = OrderRow(n, p + sceneOrder[b]);
                 for (int r = 0; r < repetitions; r++)
                 {
-                    var row = ConditionOrders[(p + b) % 4];
-                    for (int k = 0; k < 4; k++)
+                    for (int k = 0; k < n; k++)
                     {
-                        int c = r % 2 == 0 ? row[k] : row[3 - k];
-                        plan.Add(new Trial { number = plan.Count + 1, block = b + 1, sceneIndex = sceneOrder[b], practice = false, condition = (RegionCondition)c, repetition = r + 1 });
+                        int c = r % 2 == 0 ? row[k] : row[n - 1 - k];
+                        plan.Add(new Trial { number = plan.Count + 1, block = b + 1, sceneIndex = sceneOrder[b], practice = false, condition = conds[c], repetition = r + 1 });
                     }
                 }
             }
             return plan;
+        }
+
+        /// <summary>Order (indices 0..n-1) of row <paramref name="index"/> of the balanced design for n conditions.</summary>
+        static int[] OrderRow(int n, int index)
+        {
+            if (n == 4) return ConditionOrders[index % 4];
+            if (n == 3) return ConditionOrders3[index % 6];
+            var row = new int[n];
+            for (int k = 0; k < n; k++) row[k] = (k + index) % n;
+            return row;
         }
 
         // ------------------------------------------------------------------ lifecycle
@@ -245,7 +278,7 @@ namespace HapticLens
             _plan = SessionPlan();
             _cursor = FirstIndex(_plan);
             string root = string.IsNullOrEmpty(folder) ? Path.Combine(Application.persistentDataPath, "HapticLensLogs", "experiment") : folder;
-            string only = AllConditions ? "" : "_only_" + ConditionList('-');
+            string only = IsDefaultSet ? "" : "_only_" + ConditionList('-');
             _dir = Path.Combine(root, $"P{participant:00}_{DateTime.Now:yyyyMMdd_HHmmss}{only}");
             Directory.CreateDirectory(_dir);
 
@@ -254,7 +287,10 @@ namespace HapticLens
             sb.AppendLine($"started={DateTime.Now:yyyy-MM-dd HH:mm:ss}");
             sb.AppendLine($"first_trial={firstTrial}");
             sb.AppendLine($"repetitions={repetitions}");
-            sb.AppendLine($"conditions={ConditionList(' ')}{(AllConditions ? "" : " (subset; trial numbers as in the full plan)")}");
+            int nc = ActiveConditions().Count;
+            sb.AppendLine($"conditions={ConditionList(' ')}");
+            sb.AppendLine($"design={(nc == 4 ? "Williams 4x4" : nc == 3 ? "Williams 3 (all 6 orders)" : "rotation")}, " +
+                          $"row = (participant - 1 + scene index) mod {(nc == 4 ? 4 : nc == 3 ? 6 : Math.Max(1, nc))}");
             sb.AppendLine($"practice={practice}");
             sb.AppendLine($"loops_per_trial={loopsPerTrial}");
             if (loopsPerTrial > 0)
@@ -633,13 +669,13 @@ namespace HapticLens
 
             GUILayout.BeginHorizontal();
             GUILayout.Label("Run only", _style, GUILayout.Width(80f));
-            if (runConditions == null || runConditions.Length != 4) runConditions = new[] { true, true, true, true };
-            for (int c = 0; c < 4; c++) runConditions[c] = GUILayout.Toggle(runConditions[c], " " + (RegionCondition)c, _style, GUILayout.Width(90f));
+            EnsureRunConditions();
+            for (int c = 0; c < runConditions.Length; c++) runConditions[c] = GUILayout.Toggle(runConditions[c], " " + (RegionCondition)c, _style, GUILayout.Width(90f));
             GUILayout.EndHorizontal();
 
             var plan = SessionPlan();
             GUILayout.Space(6f);
-            GUILayout.Label($"Plan for P{participant:00}{(AllConditions ? "" : $" (only {ConditionList(' ')})")}: " +
+            GUILayout.Label($"Plan for P{participant:00} ({ConditionList(' ')}): " +
                             $"{plan.Count} trials, about {EstimateMinutes(plan):0} min", _bold);
             PlanList(plan, FirstIndex(plan));
             GUILayout.Space(6f);
@@ -676,32 +712,54 @@ namespace HapticLens
             PlanList(_plan, _cursor);
         }
 
-        bool AllConditions => runConditions == null || runConditions.Length != 4 || Array.TrueForAll(runConditions, b => b);
+        /// <summary>One entry per condition. A setting saved before Switch existed (4 entries: Eye, Hand, Around, World)
+        /// keeps its values and gets Switch on.</summary>
+        void EnsureRunConditions()
+        {
+            int n = RegionHapticsController.ConditionCount;
+            if (runConditions != null && runConditions.Length == n) return;
+            var next = new bool[n];
+            for (int c = 0; c < n; c++) next[c] = runConditions != null && c < runConditions.Length ? runConditions[c] : true;
+            runConditions = next;
+        }
+
+        /// <summary>The study's set of conditions: Eye, Hand, World, Switch (Around off).</summary>
+        static readonly bool[] DefaultSet = { true, true, false, true, true };
+
+        bool IsDefaultSet
+        {
+            get
+            {
+                EnsureRunConditions();
+                for (int c = 0; c < runConditions.Length; c++)
+                    if (runConditions[c] != (c < DefaultSet.Length && DefaultSet[c])) return false;
+                return true;
+            }
+        }
 
         string ConditionList(char sep)
         {
             var sb = new StringBuilder();
-            for (int c = 0; c < 4; c++)
-                if (AllConditions || runConditions[c]) { if (sb.Length > 0) sb.Append(sep); sb.Append((RegionCondition)c); }
+            foreach (var c in ActiveConditions()) { if (sb.Length > 0) sb.Append(sep); sb.Append(c); }
             return sb.ToString();
         }
 
-        /// <summary>The full plan of the participant, without the conditions that are not run (practice trials stay
-        /// for the scene blocks that still have trials). Trial numbers stay those of the full plan.</summary>
+        /// <summary>Conditions that are run, in enum order.</summary>
+        List<RegionCondition> ActiveConditions()
+        {
+            EnsureRunConditions();
+            var list = new List<RegionCondition>();
+            for (int c = 0; c < runConditions.Length; c++)
+                if (runConditions[c]) list.Add((RegionCondition)c);
+            return list;
+        }
+
+        /// <summary>The plan of the participant: a balanced design for the conditions that are run.</summary>
         List<Trial> SessionPlan()
         {
-            var full = MakePlan(participant, scenes.Length, repetitions, practice);
-            if (AllConditions) return full;
-            var plan = new List<Trial>();
-            foreach (var t in full)
-            {
-                if (t.practice)
-                {
-                    if (full.Exists(x => !x.practice && x.block == t.block && runConditions[(int)x.condition])) plan.Add(t);
-                }
-                else if (runConditions[(int)t.condition]) plan.Add(t);
-            }
-            return plan;
+            var conds = ActiveConditions();
+            if (conds.Count == 0) return new List<Trial>();
+            return MakePlan(participant, scenes.Length, repetitions, practice, conds);
         }
 
         /// <summary>Index of the first trial numbered firstTrial or later.</summary>

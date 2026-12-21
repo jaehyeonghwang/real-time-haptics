@@ -104,7 +104,7 @@ namespace HapticLens.EditorTools
             if (e >= SessionState.GetFloat(KeySeconds, 42f))
             {
                 Debug.Log($"[RegionCheck] {s_ctrl.scenarioName}: {s_frames} editor frames, error={s_ctrl.LastError ?? "none"}, " +
-                          $"max amplitude eye {s_maxAmp[0]:0.00} hand {s_maxAmp[1]:0.00} around {s_maxAmp[2]:0.00} world {s_maxAmp[3]:0.00}, log {s_ctrl.LogPath}");
+                          $"max amplitude eye {s_maxAmp[0]:0.00} hand {s_maxAmp[1]:0.00} around {s_maxAmp[2]:0.00} world {s_maxAmp[3]:0.00} switch {s_maxAmp[4]:0.00}, log {s_ctrl.LogPath}");
                 s_done = true;
                 s_ctrl.StopRecording();
                 EditorApplication.ExitPlaymode();

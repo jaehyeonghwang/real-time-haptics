@@ -12,6 +12,8 @@ amplitudes, then each rule gives an output per hand and is scored on:
   quiet_idle   mean output in the quiet window while no tool runs     (lower = less buzz)
   lateral      (correct - wrong hand) / (sum) of the environment part for events on one side (1 = perfect)
 
+"Switch (Hand / Around)" is the Switch condition of the experiment, rebuilt from the logged tool levels.
+
 Usage:  python Tools/regions/adaptive_sim.py <session folder> [area_compensation=1.0]
 """
 import glob
@@ -26,6 +28,8 @@ LATERAL_GAIN = 1.3
 ENV_WINDOW, FLOOR, LOGGED_K = 4.0, 0.1, 0.5
 ACTIVE = 0.1          # hand amplitude above which the hand's tool counts as running
 IDLE = 0.05
+# Switch condition (RegionHapticsController): tool level threshold, hold after the tool stops, cross-fade (seconds)
+SWITCH_TOOL, SWITCH_HOLD, SWITCH_FADE = 0.1, 0.5, 0.25
 # events: (start, end, side) side -1 left, +1 right, 0 front/back
 SCENES = {
     'railwaysite': (30, {'passenger train': (1, 6.5, 0), 'pile driver': (9.3, 13.5, -1), 'freight train': (14, 20.5, 0),
@@ -73,7 +77,28 @@ def streams(df, t, k):
     s['eyeL'], s['eyeR'] = split(eye, df['pan_eye'].to_numpy(float))
     s['seesL'] = df['eye_sees_left'].to_numpy(float) > 0
     s['seesR'] = df['eye_sees_right'].to_numpy(float) > 0
+    for h, side in (('L', 'left'), ('R', 'right')):
+        held = df['held_' + side].fillna('').to_numpy() != ''
+        tool = df['tool_' + side].to_numpy(float) if 'tool_' + side in df else s['hand' + h]  # older logs: hand amplitude
+        s['switchW' + h] = switch_weight(np.nan_to_num(tool), held, t)
     return s
+
+
+def switch_weight(tool, held, t):
+    """Weight of Hand (1) vs Around (0) for one hand, as the runtime Switch condition computes it."""
+    w = np.zeros_like(t)
+    until, cur = -1.0, 0.0
+    for i in range(len(t)):
+        dt = t[i] - t[i - 1] if i else 0.0
+        if held[i] and tool[i] > SWITCH_TOOL:
+            until = t[i] + SWITCH_HOLD
+        if not held[i]:
+            until = -1.0
+        goal = 1.0 if held[i] and t[i] <= until else 0.0
+        step = dt / SWITCH_FADE if SWITCH_FADE > 0 else 1.0
+        cur = min(goal, cur + step) if goal > cur else max(goal, cur - step)
+        w[i] = cur
+    return w
 
 
 def rules(s, t):
@@ -86,6 +111,9 @@ def rules(s, t):
     out['Eye (max)'] = (np.maximum(np.where(s['seesL'], hL, 0), eL), np.maximum(np.where(s['seesR'], hR, 0), eR))
     out['World (max)'] = (np.maximum(hL, aL), np.maximum(hR, aR))
     out['World (power sum)'] = (np.clip(np.hypot(hL, aL), 0, 1), np.clip(np.hypot(hR, aR), 0, 1))
+    # Switch: per hand Hand while its tool runs (+ hold, cross-faded), else its Around (the runtime condition)
+    wL, wR = s['switchWL'], s['switchWR']
+    out['Switch (Hand / Around)'] = (wL * hL + (1 - wL) * aL, wR * hR + (1 - wR) * aR)
 
     # onsets: the environment above its own recent median (sudden events pass, steady ones fade)
     onL, onR = np.clip(aL - slow_median(aL, t), 0, 1), np.clip(aR - slow_median(aR, t), 0, 1)

@@ -18,8 +18,9 @@ namespace HapticLens
     /// each region are combined by their maximum: Eye = its own slowly turning camera masked to the head's real view,
     /// Hand = 3 views of the object each hand holds, in the object's frame (carrying it is no motion; each hand gets
     /// its own object), Around = 6 cube faces without the held objects, World = per hand the stronger of its Hand and
-    /// the (lateralised) Around. Eye and Around are lateralised: motion on the right drives the right hand.
-    /// All four regions are computed and logged every frame; the selected one (B button / B key / 1-4) drives the
+    /// the (lateralised) Around, Switch = per hand its Hand while that hand's tool runs (plus a hold, cross-faded),
+    /// otherwise its Around. Eye and Around are lateralised: motion on the right drives the right hand.
+    /// All conditions are computed and logged every frame; the selected one (B button / B key / 1-5) drives the
     /// controllers. The log also holds the ground truth: speed and acceleration of the tagged
     /// <see cref="RegionMotionSource"/>s summed per region, relative to the body (Eye, Around) or, for parts of a held
     /// object, relative to that object's own frame (Hand; World adds both).
@@ -27,7 +28,7 @@ namespace HapticLens
     [DefaultExecutionOrder(100)]
     public class RegionHapticsController : MonoBehaviour
     {
-        public const int ConditionCount = 4;
+        public const int ConditionCount = 5;
 
         [Header("Scene")]
         public RegionLens lens;
@@ -55,8 +56,18 @@ namespace HapticLens
         public RegionCondition selected = RegionCondition.Hand;
         [Tooltip("Right controller B button cycles the regions.")]
         public bool useBButton = true;
-        [Tooltip("Keyboard: B cycles, 1-4 select.")]
+        [Tooltip("Keyboard: B cycles, 1-5 select.")]
         public KeyCode cycleKey = KeyCode.B;
+
+        [Header("Switch condition (Hand while the hand's tool runs, else Around)")]
+        [Tooltip("Level of the tool the hand holds (trigger, ramped; 0..1) above which the hand counts as working " +
+                 "(the same threshold as the work / rest analysis).")]
+        [Range(0.01f, 0.9f)] public float switchToolThreshold = 0.1f;
+        [Tooltip("The hand stays on Hand this long after its tool stops, seconds: a shot's recoil and a tool's run-down " +
+                 "belong to the tool.")]
+        [Range(0f, 2f)] public float switchHoldSec = 0.5f;
+        [Tooltip("Cross-fade between Hand and Around when a hand starts or stops working, seconds.")]
+        [Range(0f, 1f)] public float switchFadeSec = 0.25f;
 
         [Header("HapticLens algorithm (the same for every view)")]
         public AnalysisSettings analysis = new AnalysisSettings { resolution = AnalysisResolution.R64, motionFreqHz = 8f };
@@ -120,6 +131,11 @@ namespace HapticLens
         /// <summary>Ground truth of the last frame: summed speed / acceleration of the tagged sources per region.</summary>
         public float[] TruthSpeed { get; } = new float[ConditionCount];
         public float[] TruthAccel { get; } = new float[ConditionCount];
+        /// <summary>Switch: weight of Hand per hand (0 = Around, 1 = Hand; cross-faded).</summary>
+        public float SwitchWeightLeft => _switchW[0];
+        public float SwitchWeightRight => _switchW[1];
+        readonly float[] _switchW = new float[2];
+        readonly double[] _workUntil = { -1, -1 };
 
         sealed class View
         {
@@ -478,13 +494,27 @@ namespace HapticLens
             // World), the rest of the view through the Eye camera
             var seenL = EyeSeesLeft && fHandL.amplitude >= eyeL.amplitude ? fHandL : eyeL;
             var seenR = EyeSeesRight && fHandR.amplitude >= eyeR.amplitude ? fHandR : eyeR;
+            // Switch: each hand takes its Hand while its tool runs (and switchHoldSec after), else its Around; cross-faded
+            float wL = UpdateSwitch(0, HapticHand.Left, lens.heldLeft != null, p.time, p.period);
+            float wR = UpdateSwitch(1, HapticHand.Right, lens.heldRight != null, p.time, p.period);
+            var switchL = Mix(aroundL, fHandL, wL);
+            var switchR = Mix(aroundR, fHandR, wR);
+            int sw = (int)RegionCondition.Switch;
+            RegionSignal[sw] = Mathf.Max(Mathf.Lerp(around, handL, wL), Mathf.Lerp(around, handR, wR));
+            float wMax = Mathf.Max(wL, wR); // ground truth: the Hand truth while a hand works, else the Around truth
+            p.truthSpeed[sw] = Mathf.Lerp(p.truthSpeed[(int)RegionCondition.Around], p.truthSpeed[(int)RegionCondition.Hand], wMax);
+            p.truthAccel[sw] = Mathf.Lerp(p.truthAccel[(int)RegionCondition.Around], p.truthAccel[(int)RegionCondition.Hand], wMax);
+            TruthSpeed[sw] = p.truthSpeed[sw];
+            TruthAccel[sw] = p.truthAccel[sw];
 
             RegionAmplitude[(int)RegionCondition.Eye] = Mathf.Max(seenL.amplitude, seenR.amplitude);
             RegionAmplitude[(int)RegionCondition.Hand] = Mathf.Max(fHandL.amplitude, fHandR.amplitude);
             RegionAmplitude[(int)RegionCondition.Around] = fAround.amplitude;
             RegionAmplitude[(int)RegionCondition.World] = Mathf.Max(worldL.amplitude, worldR.amplitude);
+            RegionAmplitude[sw] = Mathf.Max(switchL.amplitude, switchR.amplitude);
             RegionPan[(int)RegionCondition.Hand] = Balance(fHandL.amplitude, fHandR.amplitude);
             RegionPan[(int)RegionCondition.World] = Balance(worldL.amplitude, worldR.amplitude);
+            RegionPan[sw] = Balance(switchL.amplitude, switchR.amplitude);
 
             HapticFrame left, right;
             switch (selected)
@@ -492,6 +522,7 @@ namespace HapticLens
                 case RegionCondition.Eye: left = seenL; right = seenR; break;
                 case RegionCondition.Hand: left = fHandL; right = fHandR; break;
                 case RegionCondition.Around: left = aroundL; right = aroundR; break;
+                case RegionCondition.Switch: left = switchL; right = switchR; break;
                 default: left = worldL; right = worldR; break;
             }
             double deliver = Time.realtimeSinceStartupAsDouble;
@@ -523,6 +554,32 @@ namespace HapticLens
         }
 
         static float Balance(float l, float r) => l + r > 1e-6f ? (r - l) / (l + r) : 0f;
+
+        /// <summary>Switch: weight of Hand for one hand (0 = Around, 1 = Hand). The hand works while it holds a tool whose
+        /// level is above switchToolThreshold, and for switchHoldSec after; the weight moves toward that in switchFadeSec.</summary>
+        float UpdateSwitch(int i, HapticHand h, bool holds, double now, float dt)
+        {
+            if (holds && ToolLevel(h) > switchToolThreshold) _workUntil[i] = now + switchHoldSec;
+            bool working = holds && now <= _workUntil[i];
+            if (!holds) _workUntil[i] = -1;
+            float step = switchFadeSec > 0f ? dt / switchFadeSec : 1f;
+            _switchW[i] = Mathf.MoveTowards(_switchW[i], working ? 1f : 0f, step);
+            return _switchW[i];
+        }
+
+        /// <summary>Cross-fade of two frames of one hand: amplitude, envelope and signal blended, the rest from the
+        /// stronger side of the blend.</summary>
+        static HapticFrame Mix(in HapticFrame around, in HapticFrame hand, float w)
+        {
+            if (w <= 0f) return around;
+            if (w >= 1f) return hand;
+            var f = w >= 0.5f ? hand : around;
+            f.amplitude = Mathf.Lerp(around.amplitude, hand.amplitude, w);
+            f.envelope = Mathf.Lerp(around.envelope, hand.envelope, w);
+            f.signal = Mathf.Lerp(around.signal, hand.signal, w);
+            f.active = around.active || hand.active;
+            return f;
+        }
 
         void Smooth(RegionCondition c, float target, float a) => RegionPan[(int)c] = Mathf.Lerp(RegionPan[(int)c], target, a);
 
@@ -567,6 +624,7 @@ namespace HapticLens
             foreach (var r in Enum.GetNames(typeof(RegionCondition))) _sb.Append(",pan_").Append(r.ToLowerInvariant());
             _sb.Append(",out_left,out_right,sig_hand_left,sig_hand_right,amp_hand_left,amp_hand_right,eye_share,held_left,held_right,area_comp,eye_sees_left,eye_sees_right,work_phase,tool_left,tool_right,trig_left,trig_right");
             for (int i = 0; i < RegionLens.ViewCount; i++) _sb.Append(",cov_").Append(RegionLens.ViewName(i).ToLowerInvariant());
+            _sb.Append(",switch_w_left,switch_w_right");
             _writer.WriteLine(_sb.ToString());
             Debug.Log($"[HapticLens] Region log: {LogPath}");
         }
@@ -610,6 +668,7 @@ namespace HapticLens
                .Append(',').Append(F(ToolLevel(HapticHand.Left))).Append(',').Append(F(ToolLevel(HapticHand.Right)))
                .Append(',').Append(F(RawTrigger(HapticHand.Left))).Append(',').Append(F(RawTrigger(HapticHand.Right)));
             for (int i = 0; i < RegionLens.ViewCount; i++) _sb.Append(',').Append(F(ViewCoverage[i]));
+            _sb.Append(',').Append(F(_switchW[0])).Append(',').Append(F(_switchW[1]));
             _writer.WriteLine(_sb.ToString());
         }
 
