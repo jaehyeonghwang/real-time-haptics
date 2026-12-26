@@ -1,0 +1,1547 @@
+{
+ "experiment": "Experiment 2 (mechanism), pilot",
+ "participant": "P01",
+ "date": "2026-12-26",
+ "sessions": {
+  "used": [
+   "P01_20261226_201751 (trials 5-7)",
+   "P01_20261226_202340 (trials 8-100)"
+  ],
+  "note": "201751 had the 4-question version (Q3/Q4 later removed) and stopped at trial 11; 202340 restarted at trial 8 with 2 questions. Trials 8-11 use the 202340 run. Practice trials not included."
+ },
+ "design": "External, out of view, disconnected, no sound. Source (Known/Unknown) x Cue (Cued/Uncued) x Device (Idle/Operating) x EnvHaptics (On/Off) x Stimulus (Ball/Hammer/Machine), 2 rounds = 96",
+ "correction": {
+  "trial": 49,
+  "round": 1,
+  "cell": "Operating Ball Unknown Uncued T5 On",
+  "logged": "아니오",
+  "corrected": "예",
+  "rt_s": 0.88,
+  "reason": "participant reported a mistaken answer late in round 1; the only On trial answered 아니오, fast response. Realism (28) kept as logged."
+ },
+ "n_main": 96,
+ "realism_mean": {
+  "Idle Off": 1.5,
+  "Idle On": 59.5,
+  "Operating Off": 22.2,
+  "Operating On": 63.3
+ },
+ "dR_overall": {
+  "dR": 49.5,
+  "pos": 44,
+  "neg": 4,
+  "n": 48,
+  "wilcoxon_p": 4.6e-09
+ },
+ "dR_by_device": {
+  "Idle": {
+   "off": 1.5,
+   "on": 59.5,
+   "dR": 58.0,
+   "sd": 25.0,
+   "n": 24,
+   "pos": 23,
+   "neg": 1
+  },
+  "Operating": {
+   "off": 22.2,
+   "on": 63.3,
+   "dR": 41.1,
+   "sd": 31.2,
+   "n": 24,
+   "pos": 21,
+   "neg": 3
+  }
+ },
+ "dR_by_source": {
+  "Known": {
+   "off": 5.0,
+   "on": 67.3,
+   "dR": 62.2,
+   "sd": 21.5,
+   "n": 24,
+   "pos": 24,
+   "neg": 0
+  },
+  "Unknown": {
+   "off": 18.7,
+   "on": 55.5,
+   "dR": 36.8,
+   "sd": 30.8,
+   "n": 24,
+   "pos": 20,
+   "neg": 4
+  }
+ },
+ "dR_by_cue": {
+  "Cued": {
+   "off": 7.9,
+   "on": 76.0,
+   "dR": 68.2,
+   "sd": 18.5,
+   "n": 24,
+   "pos": 24,
+   "neg": 0
+  },
+  "Uncued": {
+   "off": 15.9,
+   "on": 46.8,
+   "dR": 30.9,
+   "sd": 26.1,
+   "n": 24,
+   "pos": 20,
+   "neg": 4
+  }
+ },
+ "dR_by_source_x_cue": {
+  "Known x Cued": {
+   "off": 5.3,
+   "on": 85.0,
+   "dR": 79.7,
+   "sd": 10.1,
+   "n": 12,
+   "pos": 12,
+   "neg": 0
+  },
+  "Known x Uncued": {
+   "off": 4.8,
+   "on": 49.6,
+   "dR": 44.8,
+   "sd": 14.1,
+   "n": 12,
+   "pos": 12,
+   "neg": 0
+  },
+  "Unknown x Cued": {
+   "off": 10.4,
+   "on": 67.1,
+   "dR": 56.7,
+   "sd": 18.0,
+   "n": 12,
+   "pos": 12,
+   "neg": 0
+  },
+  "Unknown x Uncued": {
+   "off": 27.0,
+   "on": 44.0,
+   "dR": 17.0,
+   "sd": 28.3,
+   "n": 12,
+   "pos": 8,
+   "neg": 4
+  }
+ },
+ "dR_by_device_source": {
+  "Idle x Known": {
+   "off": 0.0,
+   "on": 64.5,
+   "dR": 64.5,
+   "sd": 22.7,
+   "n": 12,
+   "pos": 12,
+   "neg": 0
+  },
+  "Idle x Unknown": {
+   "off": 3.0,
+   "on": 54.5,
+   "dR": 51.5,
+   "sd": 26.4,
+   "n": 12,
+   "pos": 11,
+   "neg": 1
+  },
+  "Operating x Known": {
+   "off": 10.1,
+   "on": 70.1,
+   "dR": 60.0,
+   "sd": 20.9,
+   "n": 12,
+   "pos": 12,
+   "neg": 0
+  },
+  "Operating x Unknown": {
+   "off": 34.4,
+   "on": 56.6,
+   "dR": 22.2,
+   "sd": 28.5,
+   "n": 12,
+   "pos": 9,
+   "neg": 3
+  }
+ },
+ "dR_by_device_cue": {
+  "Idle x Cued": {
+   "off": 0.0,
+   "on": 76.5,
+   "dR": 76.5,
+   "sd": 10.6,
+   "n": 12,
+   "pos": 12,
+   "neg": 0
+  },
+  "Idle x Uncued": {
+   "off": 3.0,
+   "on": 42.5,
+   "dR": 39.5,
+   "sd": 21.1,
+   "n": 12,
+   "pos": 11,
+   "neg": 1
+  },
+  "Operating x Cued": {
+   "off": 15.8,
+   "on": 75.6,
+   "dR": 59.8,
+   "sd": 21.2,
+   "n": 12,
+   "pos": 12,
+   "neg": 0
+  },
+  "Operating x Uncued": {
+   "off": 28.8,
+   "on": 51.1,
+   "dR": 22.3,
+   "sd": 28.6,
+   "n": 12,
+   "pos": 9,
+   "neg": 3
+  }
+ },
+ "dR_by_device_source_cue": {
+  "Idle x Known x Cued": {
+   "off": 0.0,
+   "on": 83.5,
+   "dR": 83.5,
+   "sd": 6.4,
+   "n": 6,
+   "pos": 6,
+   "neg": 0
+  },
+  "Idle x Known x Uncued": {
+   "off": 0.0,
+   "on": 45.5,
+   "dR": 45.5,
+   "sd": 15.0,
+   "n": 6,
+   "pos": 6,
+   "neg": 0
+  },
+  "Idle x Unknown x Cued": {
+   "off": 0.0,
+   "on": 69.5,
+   "dR": 69.5,
+   "sd": 9.5,
+   "n": 6,
+   "pos": 6,
+   "neg": 0
+  },
+  "Idle x Unknown x Uncued": {
+   "off": 6.0,
+   "on": 39.5,
+   "dR": 33.5,
+   "sd": 25.9,
+   "n": 6,
+   "pos": 5,
+   "neg": 1
+  },
+  "Operating x Known x Cued": {
+   "off": 10.7,
+   "on": 86.5,
+   "dR": 75.8,
+   "sd": 12.1,
+   "n": 6,
+   "pos": 6,
+   "neg": 0
+  },
+  "Operating x Known x Uncued": {
+   "off": 9.5,
+   "on": 53.7,
+   "dR": 44.2,
+   "sd": 14.7,
+   "n": 6,
+   "pos": 6,
+   "neg": 0
+  },
+  "Operating x Unknown x Cued": {
+   "off": 20.8,
+   "on": 64.7,
+   "dR": 43.8,
+   "sd": 15.1,
+   "n": 6,
+   "pos": 6,
+   "neg": 0
+  },
+  "Operating x Unknown x Uncued": {
+   "off": 48.0,
+   "on": 48.5,
+   "dR": 0.5,
+   "sd": 20.9,
+   "n": 6,
+   "pos": 3,
+   "neg": 3
+  }
+ },
+ "dR_by_stimulus": {
+  "Ball": {
+   "off": 8.6,
+   "on": 64.7,
+   "dR": 56.1,
+   "sd": 30.7,
+   "n": 16,
+   "pos": 15,
+   "neg": 1
+  },
+  "Hammer": {
+   "off": 11.4,
+   "on": 59.8,
+   "dR": 48.4,
+   "sd": 25.1,
+   "n": 16,
+   "pos": 15,
+   "neg": 1
+  },
+  "Machine": {
+   "off": 15.6,
+   "on": 59.8,
+   "dR": 44.2,
+   "sd": 32.0,
+   "n": 16,
+   "pos": 14,
+   "neg": 2
+  }
+ },
+ "dR_by_round": {
+  "1": {
+   "off": 11.4,
+   "on": 60.9,
+   "dR": 49.5,
+   "sd": 31.4,
+   "n": 24,
+   "pos": 22,
+   "neg": 2
+  },
+  "2": {
+   "off": 12.3,
+   "on": 61.9,
+   "dR": 49.6,
+   "sd": 27.6,
+   "n": 24,
+   "pos": 22,
+   "neg": 2
+  }
+ },
+ "contrasts_on_dR": {
+  "all": {
+   "source": 25.4,
+   "cue": 37.2,
+   "interaction": -4.8
+  },
+  "Idle": {
+   "source": 13.0,
+   "cue": 37.0,
+   "interaction": 2.0
+  },
+  "Operating": {
+   "source": 37.8,
+   "cue": 37.5,
+   "interaction": -11.7
+  },
+  "paired_wilcoxon_p": {
+   "source": 0.00035,
+   "cue": 2.7e-05,
+   "note": "24 matched pairs each (device x other factor x stimulus x round), one participant, exploratory"
+  }
+ },
+ "detection": {
+  "by_device": {
+   "Idle": {
+    "hits": "24/24",
+    "hits_raw": "24/24",
+    "false_alarms": "0/24"
+   },
+   "Operating": {
+    "hits": "24/24",
+    "hits_raw": "23/24",
+    "false_alarms": "0/24"
+   }
+  },
+  "note": "hit = 예 with On, false alarm = 예 with Off; hits counts the trial 49 correction, hits_raw the log"
+ },
+ "timing": {
+  "median_cycle_s": 15.5,
+  "session_202340_min": 22.2
+ },
+ "env_amp_peak_on": {
+  "Ball": 0.31,
+  "Hammer": 0.66,
+  "Machine": 0.58
+ },
+ "trials": {
+  "columns": [
+   "trial",
+   "round",
+   "device",
+   "stimulus",
+   "source_info",
+   "temporal_cue",
+   "event_at",
+   "env_haptics",
+   "realism",
+   "det"
+  ],
+  "rows": [
+   [
+    5,
+    1,
+    "Operating",
+    "Hammer",
+    "Known",
+    "Uncued",
+    5,
+    "On",
+    62,
+    "예"
+   ],
+   [
+    6,
+    1,
+    "Idle",
+    "Ball",
+    "Known",
+    "Uncued",
+    4,
+    "On",
+    66,
+    "예"
+   ],
+   [
+    7,
+    1,
+    "Operating",
+    "Hammer",
+    "Unknown",
+    "Cued",
+    6,
+    "On",
+    46,
+    "예"
+   ],
+   [
+    8,
+    1,
+    "Idle",
+    "Machine",
+    "Unknown",
+    "Uncued",
+    4,
+    "Off",
+    0,
+    "아니오"
+   ],
+   [
+    9,
+    1,
+    "Idle",
+    "Machine",
+    "Unknown",
+    "Cued",
+    3,
+    "On",
+    67,
+    "예"
+   ],
+   [
+    10,
+    1,
+    "Idle",
+    "Ball",
+    "Known",
+    "Cued",
+    4,
+    "Off",
+    0,
+    "아니오"
+   ],
+   [
+    11,
+    1,
+    "Operating",
+    "Hammer",
+    "Unknown",
+    "Uncued",
+    7,
+    "On",
+    76,
+    "예"
+   ],
+   [
+    12,
+    1,
+    "Idle",
+    "Hammer",
+    "Unknown",
+    "Uncued",
+    8,
+    "Off",
+    0,
+    "아니오"
+   ],
+   [
+    13,
+    1,
+    "Operating",
+    "Ball",
+    "Known",
+    "Cued",
+    5,
+    "On",
+    92,
+    "예"
+   ],
+   [
+    14,
+    1,
+    "Operating",
+    "Machine",
+    "Unknown",
+    "Cued",
+    8,
+    "On",
+    56,
+    "예"
+   ],
+   [
+    15,
+    1,
+    "Idle",
+    "Ball",
+    "Unknown",
+    "Uncued",
+    4,
+    "On",
+    35,
+    "예"
+   ],
+   [
+    16,
+    1,
+    "Idle",
+    "Ball",
+    "Unknown",
+    "Cued",
+    7,
+    "Off",
+    0,
+    "아니오"
+   ],
+   [
+    17,
+    1,
+    "Operating",
+    "Machine",
+    "Unknown",
+    "Cued",
+    5,
+    "Off",
+    31,
+    "아니오"
+   ],
+   [
+    18,
+    1,
+    "Idle",
+    "Hammer",
+    "Known",
+    "Cued",
+    7,
+    "Off",
+    0,
+    "아니오"
+   ],
+   [
+    19,
+    1,
+    "Operating",
+    "Machine",
+    "Known",
+    "Uncued",
+    3,
+    "On",
+    40,
+    "예"
+   ],
+   [
+    20,
+    1,
+    "Idle",
+    "Ball",
+    "Unknown",
+    "Cued",
+    7,
+    "On",
+    79,
+    "예"
+   ],
+   [
+    21,
+    1,
+    "Idle",
+    "Machine",
+    "Known",
+    "Cued",
+    8,
+    "Off",
+    0,
+    "아니오"
+   ],
+   [
+    22,
+    1,
+    "Idle",
+    "Ball",
+    "Unknown",
+    "Uncued",
+    7,
+    "Off",
+    0,
+    "아니오"
+   ],
+   [
+    23,
+    1,
+    "Operating",
+    "Ball",
+    "Unknown",
+    "Uncued",
+    6,
+    "Off",
+    52,
+    "아니오"
+   ],
+   [
+    24,
+    1,
+    "Operating",
+    "Machine",
+    "Unknown",
+    "Uncued",
+    6,
+    "On",
+    35,
+    "예"
+   ],
+   [
+    25,
+    1,
+    "Idle",
+    "Machine",
+    "Unknown",
+    "Uncued",
+    8,
+    "On",
+    32,
+    "예"
+   ],
+   [
+    26,
+    1,
+    "Operating",
+    "Machine",
+    "Known",
+    "Cued",
+    3,
+    "On",
+    85,
+    "예"
+   ],
+   [
+    27,
+    1,
+    "Operating",
+    "Ball",
+    "Known",
+    "Cued",
+    3,
+    "Off",
+    0,
+    "아니오"
+   ],
+   [
+    28,
+    1,
+    "Idle",
+    "Machine",
+    "Known",
+    "Cued",
+    6,
+    "On",
+    86,
+    "예"
+   ],
+   [
+    29,
+    1,
+    "Idle",
+    "Hammer",
+    "Unknown",
+    "Cued",
+    3,
+    "Off",
+    0,
+    "아니오"
+   ],
+   [
+    30,
+    1,
+    "Idle",
+    "Hammer",
+    "Known",
+    "Cued",
+    7,
+    "On",
+    73,
+    "예"
+   ],
+   [
+    31,
+    1,
+    "Operating",
+    "Machine",
+    "Known",
+    "Cued",
+    5,
+    "Off",
+    11,
+    "아니오"
+   ],
+   [
+    32,
+    1,
+    "Operating",
+    "Ball",
+    "Unknown",
+    "Cued",
+    5,
+    "On",
+    76,
+    "예"
+   ],
+   [
+    33,
+    1,
+    "Idle",
+    "Hammer",
+    "Unknown",
+    "Cued",
+    4,
+    "On",
+    69,
+    "예"
+   ],
+   [
+    34,
+    1,
+    "Operating",
+    "Ball",
+    "Unknown",
+    "Cued",
+    8,
+    "Off",
+    6,
+    "아니오"
+   ],
+   [
+    35,
+    1,
+    "Operating",
+    "Ball",
+    "Known",
+    "Uncued",
+    3,
+    "Off",
+    17,
+    "아니오"
+   ],
+   [
+    36,
+    1,
+    "Idle",
+    "Ball",
+    "Known",
+    "Cued",
+    8,
+    "On",
+    87,
+    "예"
+   ],
+   [
+    37,
+    1,
+    "Idle",
+    "Machine",
+    "Known",
+    "Uncued",
+    8,
+    "Off",
+    0,
+    "아니오"
+   ],
+   [
+    38,
+    1,
+    "Idle",
+    "Hammer",
+    "Known",
+    "Uncued",
+    4,
+    "Off",
+    0,
+    "아니오"
+   ],
+   [
+    39,
+    1,
+    "Idle",
+    "Machine",
+    "Known",
+    "Uncued",
+    6,
+    "On",
+    43,
+    "예"
+   ],
+   [
+    40,
+    1,
+    "Operating",
+    "Hammer",
+    "Known",
+    "Cued",
+    6,
+    "Off",
+    27,
+    "아니오"
+   ],
+   [
+    41,
+    1,
+    "Operating",
+    "Machine",
+    "Known",
+    "Uncued",
+    6,
+    "Off",
+    15,
+    "아니오"
+   ],
+   [
+    42,
+    1,
+    "Idle",
+    "Hammer",
+    "Known",
+    "Uncued",
+    7,
+    "On",
+    24,
+    "예"
+   ],
+   [
+    43,
+    1,
+    "Operating",
+    "Ball",
+    "Known",
+    "Uncued",
+    8,
+    "On",
+    52,
+    "예"
+   ],
+   [
+    44,
+    1,
+    "Idle",
+    "Machine",
+    "Unknown",
+    "Cued",
+    6,
+    "Off",
+    0,
+    "아니오"
+   ],
+   [
+    45,
+    1,
+    "Idle",
+    "Hammer",
+    "Unknown",
+    "Uncued",
+    3,
+    "On",
+    70,
+    "예"
+   ],
+   [
+    46,
+    1,
+    "Idle",
+    "Ball",
+    "Known",
+    "Uncued",
+    5,
+    "Off",
+    0,
+    "아니오"
+   ],
+   [
+    47,
+    1,
+    "Operating",
+    "Hammer",
+    "Unknown",
+    "Cued",
+    4,
+    "Off",
+    0,
+    "아니오"
+   ],
+   [
+    48,
+    1,
+    "Operating",
+    "Hammer",
+    "Known",
+    "Uncued",
+    7,
+    "Off",
+    1,
+    "아니오"
+   ],
+   [
+    49,
+    1,
+    "Operating",
+    "Ball",
+    "Unknown",
+    "Uncued",
+    5,
+    "On",
+    28,
+    "예"
+   ],
+   [
+    50,
+    1,
+    "Operating",
+    "Hammer",
+    "Unknown",
+    "Uncued",
+    5,
+    "Off",
+    56,
+    "아니오"
+   ],
+   [
+    51,
+    1,
+    "Operating",
+    "Machine",
+    "Unknown",
+    "Uncued",
+    3,
+    "Off",
+    58,
+    "아니오"
+   ],
+   [
+    52,
+    1,
+    "Operating",
+    "Hammer",
+    "Known",
+    "Cued",
+    4,
+    "On",
+    83,
+    "예"
+   ],
+   [
+    53,
+    2,
+    "Idle",
+    "Ball",
+    "Unknown",
+    "Uncued",
+    4,
+    "Off",
+    0,
+    "아니오"
+   ],
+   [
+    54,
+    2,
+    "Operating",
+    "Hammer",
+    "Unknown",
+    "Cued",
+    4,
+    "Off",
+    23,
+    "아니오"
+   ],
+   [
+    55,
+    2,
+    "Idle",
+    "Ball",
+    "Unknown",
+    "Uncued",
+    7,
+    "On",
+    52,
+    "예"
+   ],
+   [
+    56,
+    2,
+    "Idle",
+    "Ball",
+    "Unknown",
+    "Cued",
+    5,
+    "Off",
+    0,
+    "아니오"
+   ],
+   [
+    57,
+    2,
+    "Operating",
+    "Hammer",
+    "Known",
+    "Uncued",
+    5,
+    "On",
+    64,
+    "예"
+   ],
+   [
+    58,
+    2,
+    "Idle",
+    "Ball",
+    "Known",
+    "Cued",
+    4,
+    "On",
+    85,
+    "예"
+   ],
+   [
+    59,
+    2,
+    "Operating",
+    "Ball",
+    "Unknown",
+    "Uncued",
+    6,
+    "On",
+    65,
+    "예"
+   ],
+   [
+    60,
+    2,
+    "Idle",
+    "Hammer",
+    "Known",
+    "Uncued",
+    4,
+    "Off",
+    0,
+    "아니오"
+   ],
+   [
+    61,
+    2,
+    "Idle",
+    "Hammer",
+    "Unknown",
+    "Cued",
+    3,
+    "Off",
+    0,
+    "아니오"
+   ],
+   [
+    62,
+    2,
+    "Operating",
+    "Machine",
+    "Unknown",
+    "Cued",
+    8,
+    "On",
+    77,
+    "예"
+   ],
+   [
+    63,
+    2,
+    "Idle",
+    "Ball",
+    "Unknown",
+    "Cued",
+    4,
+    "On",
+    82,
+    "예"
+   ],
+   [
+    64,
+    2,
+    "Operating",
+    "Ball",
+    "Known",
+    "Uncued",
+    8,
+    "On",
+    42,
+    "예"
+   ],
+   [
+    65,
+    2,
+    "Idle",
+    "Ball",
+    "Known",
+    "Cued",
+    3,
+    "Off",
+    0,
+    "아니오"
+   ],
+   [
+    66,
+    2,
+    "Operating",
+    "Hammer",
+    "Known",
+    "Cued",
+    4,
+    "Off",
+    19,
+    "아니오"
+   ],
+   [
+    67,
+    2,
+    "Idle",
+    "Hammer",
+    "Unknown",
+    "Cued",
+    6,
+    "On",
+    57,
+    "예"
+   ],
+   [
+    68,
+    2,
+    "Operating",
+    "Hammer",
+    "Known",
+    "Cued",
+    5,
+    "On",
+    92,
+    "예"
+   ],
+   [
+    69,
+    2,
+    "Idle",
+    "Machine",
+    "Unknown",
+    "Cued",
+    5,
+    "On",
+    63,
+    "예"
+   ],
+   [
+    70,
+    2,
+    "Operating",
+    "Ball",
+    "Unknown",
+    "Uncued",
+    5,
+    "Off",
+    40,
+    "아니오"
+   ],
+   [
+    71,
+    2,
+    "Idle",
+    "Machine",
+    "Known",
+    "Cued",
+    7,
+    "Off",
+    0,
+    "아니오"
+   ],
+   [
+    72,
+    2,
+    "Operating",
+    "Ball",
+    "Unknown",
+    "Cued",
+    3,
+    "On",
+    70,
+    "예"
+   ],
+   [
+    73,
+    2,
+    "Operating",
+    "Machine",
+    "Unknown",
+    "Uncued",
+    8,
+    "On",
+    67,
+    "예"
+   ],
+   [
+    74,
+    2,
+    "Operating",
+    "Ball",
+    "Known",
+    "Cued",
+    7,
+    "On",
+    84,
+    "예"
+   ],
+   [
+    75,
+    2,
+    "Operating",
+    "Hammer",
+    "Unknown",
+    "Uncued",
+    8,
+    "Off",
+    22,
+    "아니오"
+   ],
+   [
+    76,
+    2,
+    "Operating",
+    "Machine",
+    "Known",
+    "Cued",
+    8,
+    "On",
+    83,
+    "예"
+   ],
+   [
+    77,
+    2,
+    "Operating",
+    "Machine",
+    "Known",
+    "Uncued",
+    8,
+    "Off",
+    0,
+    "아니오"
+   ],
+   [
+    78,
+    2,
+    "Idle",
+    "Machine",
+    "Known",
+    "Uncued",
+    5,
+    "Off",
+    0,
+    "아니오"
+   ],
+   [
+    79,
+    2,
+    "Operating",
+    "Hammer",
+    "Unknown",
+    "Cued",
+    7,
+    "On",
+    63,
+    "예"
+   ],
+   [
+    80,
+    2,
+    "Idle",
+    "Machine",
+    "Unknown",
+    "Cued",
+    8,
+    "Off",
+    0,
+    "아니오"
+   ],
+   [
+    81,
+    2,
+    "Operating",
+    "Machine",
+    "Unknown",
+    "Uncued",
+    6,
+    "Off",
+    60,
+    "아니오"
+   ],
+   [
+    82,
+    2,
+    "Idle",
+    "Ball",
+    "Known",
+    "Uncued",
+    7,
+    "Off",
+    0,
+    "아니오"
+   ],
+   [
+    83,
+    2,
+    "Idle",
+    "Hammer",
+    "Known",
+    "Uncued",
+    4,
+    "On",
+    41,
+    "예"
+   ],
+   [
+    84,
+    2,
+    "Operating",
+    "Hammer",
+    "Known",
+    "Uncued",
+    3,
+    "Off",
+    24,
+    "아니오"
+   ],
+   [
+    85,
+    2,
+    "Idle",
+    "Machine",
+    "Known",
+    "Uncued",
+    3,
+    "On",
+    59,
+    "예"
+   ],
+   [
+    86,
+    2,
+    "Operating",
+    "Machine",
+    "Known",
+    "Cued",
+    5,
+    "Off",
+    7,
+    "아니오"
+   ],
+   [
+    87,
+    2,
+    "Operating",
+    "Hammer",
+    "Unknown",
+    "Uncued",
+    5,
+    "On",
+    20,
+    "예"
+   ],
+   [
+    88,
+    2,
+    "Idle",
+    "Hammer",
+    "Known",
+    "Cued",
+    8,
+    "Off",
+    0,
+    "아니오"
+   ],
+   [
+    89,
+    2,
+    "Idle",
+    "Machine",
+    "Unknown",
+    "Uncued",
+    4,
+    "On",
+    22,
+    "예"
+   ],
+   [
+    90,
+    2,
+    "Idle",
+    "Hammer",
+    "Unknown",
+    "Uncued",
+    3,
+    "On",
+    26,
+    "예"
+   ],
+   [
+    91,
+    2,
+    "Operating",
+    "Ball",
+    "Known",
+    "Cued",
+    6,
+    "Off",
+    0,
+    "아니오"
+   ],
+   [
+    92,
+    2,
+    "Operating",
+    "Ball",
+    "Unknown",
+    "Cued",
+    7,
+    "Off",
+    23,
+    "아니오"
+   ],
+   [
+    93,
+    2,
+    "Idle",
+    "Hammer",
+    "Unknown",
+    "Uncued",
+    3,
+    "Off",
+    11,
+    "아니오"
+   ],
+   [
+    94,
+    2,
+    "Idle",
+    "Machine",
+    "Known",
+    "Cued",
+    3,
+    "On",
+    79,
+    "예"
+   ],
+   [
+    95,
+    2,
+    "Operating",
+    "Ball",
+    "Known",
+    "Uncued",
+    6,
+    "Off",
+    0,
+    "아니오"
+   ],
+   [
+    96,
+    2,
+    "Operating",
+    "Machine",
+    "Known",
+    "Uncued",
+    6,
+    "On",
+    62,
+    "예"
+   ],
+   [
+    97,
+    2,
+    "Operating",
+    "Machine",
+    "Unknown",
+    "Cued",
+    6,
+    "Off",
+    42,
+    "아니오"
+   ],
+   [
+    98,
+    2,
+    "Idle",
+    "Ball",
+    "Known",
+    "Uncued",
+    7,
+    "On",
+    40,
+    "예"
+   ],
+   [
+    99,
+    2,
+    "Idle",
+    "Hammer",
+    "Known",
+    "Cued",
+    6,
+    "On",
+    91,
+    "예"
+   ],
+   [
+    100,
+    2,
+    "Idle",
+    "Machine",
+    "Unknown",
+    "Uncued",
+    7,
+    "Off",
+    25,
+    "아니오"
+   ]
+  ]
+ }
+}

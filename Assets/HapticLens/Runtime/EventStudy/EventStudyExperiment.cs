@@ -37,7 +37,7 @@ namespace HapticLens
         public enum ItemType { Slider, Options }
 
         /// <summary>Pilot: 48 trials (3 rounds x Self / External x 8), realism only. Study1: 4 x 16 blocks and the rest.</summary>
-        public enum Mode { Pilot, Study1, Pilot2, Pilot1b, Pilot3 }
+        public enum Mode { Pilot, Study1, Pilot2, Pilot1b, Pilot3, Exp2 }
 
         [Serializable]
         public class Item
@@ -54,6 +54,8 @@ namespace HapticLens
         public EventStudyRig rig;
         public EventStudyHaptics haptics;
         public Material colorMaterial;
+        [Tooltip("Experiment 2: the monitor in front (source icon, countdown). Shown in experiment 2 only.")]
+        public EventStudyMonitor monitor;
 
         [Header("Session")]
         public Mode mode = Mode.Pilot3;
@@ -80,6 +82,10 @@ namespace HapticLens
                  "trial waits for the hands in place and the eyes on the marker.")]
         public bool fixedCueTiming = true;
         public float cueDelaySec = 5f;
+        [Tooltip("Experiment 2: the page before a trial stays this long, then the trial starts (the icon appears).")]
+        public float exp2ReadySec = 2f;
+        [Tooltip("Experiment 2: the questions come this long after the end of the event.")]
+        public float exp2AfterSec = 2f;
 
         [Header("Questionnaire")]
         public Item[] items = DefaultItems();
@@ -235,11 +241,13 @@ namespace HapticLens
         List<EventTrial> MakePlan() => mode == Mode.Pilot ? EventStudyPlan.MakePilot(participant, practice)
             : mode == Mode.Pilot1b ? EventStudyPlan.MakePilot1b(participant, practice)
             : mode == Mode.Pilot3 ? EventStudyPlan.MakePilot3(participant, practice)
+            : mode == Mode.Exp2 ? EventStudyPlan.MakeExp2(participant, practice)
             : mode == Mode.Pilot2 ? EventStudyPlan.MakePilot2(participant, practice, pilot2Device)
             : EventStudyPlan.Make(participant, practice, diagnostic, detection);
 
         static readonly string[] Pilot2Items = { "realism", "awareness", "attribution", "appropriate" };
         static readonly string[] Pilot1bItems = { "realism", "impact_detected" };
+        static readonly string[] Exp2Items = { "realism", "impact_detected" };
         static readonly string[] ItemOrder = { "realism", "impact_detected", "awareness", "attribution", "appropriate", "distraction" };
 
         static int Order(string key)
@@ -251,6 +259,7 @@ namespace HapticLens
         /// <summary>Items asked after a rated trial: pilot 1 realism only; pilot 2 realism, awareness, attribution,
         /// appropriateness; study 1 every enabled item.</summary>
         bool Uses(Item it) => it.enabled && (mode == Mode.Study1 ? it.key != "impact_detected"
+                                             : mode == Mode.Exp2 ? Array.IndexOf(Exp2Items, it.key) >= 0
                                              : it.key == "realism"
                                                || (mode == Mode.Pilot2 && Array.IndexOf(Pilot2Items, it.key) >= 0)
                                                || ((mode == Mode.Pilot1b || mode == Mode.Pilot3) && Array.IndexOf(Pilot1bItems, it.key) >= 0));
@@ -260,11 +269,12 @@ namespace HapticLens
         {
             var defaults = DefaultItems();
             var list = new List<Item>(items);
+            list.RemoveAll(x => x.key == "source_certainty" || x.key == "temporal_predictability"); // dropped from experiment 2
             foreach (var d in defaults)
             {
                 // the pilot 2 measures always use the wording of the design (an older scene may hold other text)
                 int k = list.FindIndex(x => x.key == d.key);
-                if (k >= 0 && (Array.IndexOf(Pilot2Items, d.key) >= 0 || Array.IndexOf(Pilot1bItems, d.key) >= 0))
+                if (k >= 0 && (Array.IndexOf(Pilot2Items, d.key) >= 0 || Array.IndexOf(Pilot1bItems, d.key) >= 0 || Array.IndexOf(Exp2Items, d.key) >= 0))
                 {
                     d.enabled = list[k].enabled;
                     list[k] = d;
@@ -289,6 +299,14 @@ namespace HapticLens
                 var q2 = Array.Find(items, x => x.key == "impact_detected");
                 if (q2 != null) q2.question = Pilot3Q2;
             }
+            if (mode == Mode.Exp2)
+            {
+                var q1 = Array.Find(items, x => x.key == "realism");
+                if (q1 != null) { q1.question = "방금 손에 느껴진 감각은 얼마나 현실적이었습니까?"; q1.low = "전혀 현실적이지 않음"; q1.high = "매우 현실적임"; }
+                var q2 = Array.Find(items, x => x.key == "impact_detected");
+                if (q2 != null) q2.question = "공구 자체의 진동 외에 환경에서 발생한 진동을 느꼈습니까?";
+            }
+            if (monitor != null) { monitor.gameObject.SetActive(mode == Mode.Exp2); monitor.Clear(); }
             _cursor = Mathf.Max(0, _plan.FindIndex(t => t.number >= firstTrial));
             if (_plan.FindIndex(t => t.number >= firstTrial) < 0) _cursor = _plan.Count;
             string root = string.IsNullOrEmpty(folder) ? Path.Combine(Application.persistentDataPath, "HapticLensLogs", "event_study") : folder;
@@ -306,6 +324,7 @@ namespace HapticLens
                 orders.Add(EventStudyPlan.Pilot3Order(participant, 0));
                 sb.AppendLine($"design=pilot 3: Disconnected, no sound; causal context blocked (S Self: the participant presses the button, yellow lamp; E External: blue lamp on the button, the arm presses the lever, no press asked; U Unknown: no button, no lamp, no arm); block order {string.Join(" / ", orders)}; inside each block of 36: Visibility x Device x Event-Haptic (ImpactHaptic, ImpactOnly, NoImpact) x Stimulus (Ball single impact, Hammer {rig.hammerStrikes} strikes every {rig.hammerPeriod.ToString(Inv)} s, Machine {rig.machineHz.ToString(Inv)} Hz for {rig.machineSec.ToString(Inv)} s) ordered by the rules; 1 repetition, 108 trials; NoImpact: nothing happens, impact_s = the planned onset; Q1 realism then Q2 detection of a vibration from the plate side; event vibration also to the left controller");
             }
+            else if (mode == Mode.Exp2) sb.AppendLine($"design=experiment 2 (mechanism): External, out of view, disconnected, no sound, drop button hidden, no lamps; Source information (Known: the monitor shows the icon of the source / Unknown: a neutral ring) x Temporal cue (Cued: 3, 2, 1 on the monitor over the last 3 s / Uncued) x Device x Stimulus (Ball, Hammer, Machine) = 24, environment haptics always on, 2 rounds = 48 trials, each round shuffled; timeline: 0 s icon and device state, event (impact / onset) at 3-8 s (each time 2x per cue level per round, once per source), questions {F(exp2AfterSec)} s after the end of the event; next trial {F(exp2ReadySec)} s after the last answer; Q realism, impact detection");
             else if (mode == Mode.Pilot1b) sb.AppendLine($"design=pilot 1b: Disconnected, ball, no sound; 3 rounds x 4 blocks (Causation x drop button Shown/Hidden; Williams row (participant - 1 + round) mod 4); Visibility x Device x EnvHaptics shuffled in each block of 8 = 96 trials; button hidden: the cue lamp is next to the marker; Q1 realism then Q2 impact detection; impact vibration also to the left controller");
             else if (mode == Mode.Pilot2) sb.AppendLine($"design=pilot 2: Disconnected, ball, tool {pilot2Device}; rounds Self/External, External/Self, Self/External; Visibility x Sound x EnvHaptics shuffled in each block of 8; spatial impact sound at the plate when sound=On");
             else if (mode == Mode.Pilot) sb.AppendLine("design=pilot: Disconnected, ball; rounds Self/External, External/Self, Self/External; Visibility x Device x EnvHaptics shuffled in each block of 8");
@@ -371,8 +390,8 @@ namespace HapticLens
         {
             _t = _plan[_cursor];
             if (_t.stimulus == EventStimulus.Pendulum) rig.ShowPendulum(true);
-            rig.ExternalPress = ExternalPress;
-            rig.Configure(_t);
+            ConfigureRig(_t);
+            if (monitor != null) monitor.Clear();
             haptics.gateHand = haptics.gateEnv = 0f;
             _readySince = -1;
         }
@@ -394,6 +413,14 @@ namespace HapticLens
             _lastBeep = -1;
             _gainUsed = haptics.gain;
             rig.ResetEvent();
+            if (mode == Mode.Exp2 && _state == State.Running)
+            {
+                // 0 s: the icon (and the device state); the event (impact / onset) at eventAt, the release that much earlier
+                _eventAt = _start + _t.eventAt;
+                _cueAt = _start;
+                rig.ScheduleAuto(_eventAt - rig.FallSeconds, true, true);
+                if (monitor != null) { monitor.Show(_t.stimulus, _t.sourceKnown); monitor.Countdown(_eventAt, _t.temporalCue); }
+            }
             haptics.ResetSignals();
             haptics.gateHand = _t.HandHaptics ? 1f : 0f;
             haptics.gateEnv = _t.environmentHaptics ? 1f : 0f;
@@ -401,7 +428,41 @@ namespace HapticLens
         }
 
         /// <summary>External trials ask for a (recorded) button press too; pilot 3 does not.</summary>
-        bool ExternalPress => mode != Mode.Pilot3;
+        bool ExternalPress => mode != Mode.Pilot3 && mode != Mode.Exp2;
+
+        /// <summary>Sets the rig for a trial; experiment 2 shows no cue lamp at all.</summary>
+        void ConfigureRig(EventTrial t)
+        {
+            rig.ExternalPress = ExternalPress;
+            rig.Configure(t);
+            if (mode == Mode.Exp2 && rig.markerCueLamp != null) rig.markerCueLamp.gameObject.SetActive(false);
+            if (rig.autoLamp != null) rig.autoLamp.enabled = mode != Mode.Exp2; // experiment 2: no lamp on the device either
+        }
+
+        double _eventAt = -1;
+
+        /// <summary>Experiment 2: the event comes by itself at its planned time; the questions follow the end of the event.</summary>
+        void UpdateExp2(double now)
+        {
+            switch (_phase)
+            {
+                case Phase.Baseline:
+                case Phase.Cue:
+                    if (rig.Released) _phase = Phase.Released;
+                    break;
+                case Phase.Released:
+                    if (rig.ImpactTime > 0)
+                    {
+                        _phase = Phase.Post;
+                        _seenAtImpact = rig.PlateInView;
+                        _fixAtImpact = rig.HeadOnFixation;
+                    }
+                    break;
+                case Phase.Post:
+                    if (now - ImpactRef >= rig.EventDurationSec + exp2AfterSec) EndTrial("done");
+                    break;
+            }
+        }
 
         const string Pilot3Q2 = "공구 진동 말고, 철판 쪽 장치에서 온 진동을 손에서 느꼈습니까?";
 
@@ -411,6 +472,7 @@ namespace HapticLens
             if (el > 0.05 && _t.MotorRuns && !_motorStarted) { rig.StartMotor(); _motorStarted = true; }
             _maxAbsYaw = Mathf.Max(_maxAbsYaw, Mathf.Abs(rig.HeadYawFromFixation));
             if (_t.visibility == EventVisibility.OutOfView && rig.Released && rig.PlateInView) _sawOutOfView = true;
+            if (mode == Mode.Exp2) { UpdateExp2(now); return; }
             bool self = _t.causation == EventCausation.Self;
             bool pressCounts = self || (_t.causation == EventCausation.External && ExternalPress);
 
@@ -486,6 +548,7 @@ namespace HapticLens
 
         void EndTrial(string status)
         {
+            if (monitor != null) monitor.Clear();
             rig.StopMotor();
             rig.Cue(false);
             haptics.gateHand = haptics.gateEnv = 0f;
@@ -681,7 +744,8 @@ namespace HapticLens
                     if (fixedCueTiming)
                     {
                         // fixed timing: the trial starts so that the cue comes cueDelaySec after the page appeared
-                        if (Time.timeAsDouble - _readyAt >= Mathf.Max(0f, cueDelaySec - baselineSec) || DesktopInput.KeyDown(KeyCode.Return)) BeginTrial();
+                        double wait = mode == Mode.Exp2 ? exp2ReadySec : Mathf.Max(0f, cueDelaySec - baselineSec);
+                        if (Time.timeAsDouble - _readyAt >= wait || DesktopInput.KeyDown(KeyCode.Return)) BeginTrial();
                         else ShowReadyHint((rig.LeftInPlace ? 1 : 0) | (rig.RightInPlace ? 2 : 0) | (rig.HeadOnFixation ? 4 : 0));
                         break;
                     }
@@ -852,11 +916,12 @@ namespace HapticLens
 
         string ReadyFooter()
         {
-            if (_hintCode == 7) return fixedCueTiming ? "곧 시작합니다" : "시작합니다...";
+            bool leftFree = _cursor < _plan.Count && _plan[_cursor].triggerHidden;
+            if ((_hintCode | (leftFree ? 1 : 0)) == 7) return fixedCueTiming ? "곧 시작합니다" : "시작합니다...";
             var miss = new List<string>();
-            if ((_hintCode & 1) == 0 && !(_cursor < _plan.Count && _plan[_cursor].triggerHidden)) miss.Add("왼손을 노란 버튼 위로");
+            if ((_hintCode & 1) == 0 && !leftFree) miss.Add("왼손을 노란 버튼 위로");
             if ((_hintCode & 2) == 0) miss.Add("오른손 공구를 받침 위로");
-            if ((_hintCode & 4) == 0) miss.Add("앞쪽 빨간 표시를 보세요");
+            if ((_hintCode & 4) == 0) miss.Add(mode == Mode.Exp2 ? "앞쪽 모니터를 보세요" : "앞쪽 빨간 표시를 보세요");
             return string.Join("   ", miss) + (fixedCueTiming ? "" : "\n(오른손 트리거: 바로 시작)");
         }
 
@@ -878,6 +943,12 @@ namespace HapticLens
                     var t = _plan[_cursor];
                     int n = 0, total = 0;
                     foreach (var x in _plan) if (x.block == t.block) { total++; if (x.number < t.number) n++; }
+                    if (mode == Mode.Exp2)
+                    {
+                        _screen.ShowText($"{BlockLabel(t)}  {n + 1} / {total}",
+                                         "장치는 등 뒤에 있습니다. 돌아보지 말고 앞쪽 모니터를 봐 주세요.\n\n오른손 공구를 받침 위에 두세요.\n잠시 뒤 시작됩니다.", ReadyFooter());
+                        break;
+                    }
                     string where = t.visibility == EventVisibility.InView ? "철판: 앞쪽" : "철판: 등 뒤쪽 (돌아보지 마세요)";
                     string lamp = t.triggerHidden ? "빨간 표시 옆의 노란 불" : "버튼의 노란 불";
                     string who = mode == Mode.Pilot3
@@ -919,6 +990,7 @@ namespace HapticLens
 
         string BlockLabel(EventTrial t) =>
             t.kind == EventTrialKind.Practice ? "연습" : t.kind == EventTrialKind.Diagnostic ? "추가 시행" : t.kind == EventTrialKind.Detection ? "진동 탐지"
+            : mode == Mode.Exp2 && t.round > 0 ? $"{t.round}라운드"
             : t.round > 0 ? (MultiRound ? $"{t.round}라운드 " : "") + CauseLabel(t) : $"블록 {t.blockName}";
 
         bool MultiRound => _plan.Exists(x => x.round > 1);
@@ -945,6 +1017,7 @@ namespace HapticLens
                 int blocks = 0;
                 last = -1;
                 foreach (var x in _plan) if (x.kind == EventTrialKind.Main && x.block != last) { blocks++; last = x.block; }
+                if (mode == Mode.Exp2) return $"라운드 {order} / {blocks}";
                 return $"블록 {order} / {blocks}" + (t.round > 0 && MultiRound ? $"  ({t.round}라운드)" : "") + (mode == Mode.Pilot3 ? $"  {CauseLabel(t)}" : "");
             }
             return t.kind == EventTrialKind.Diagnostic ? "추가 시행" : "진동 탐지";
@@ -953,6 +1026,19 @@ namespace HapticLens
         string IntroBody(EventTrial t)
         {
             var sb = new StringBuilder();
+            if (mode == Mode.Exp2)
+            {
+                bool firstMain = t.kind == EventTrialKind.Main && !_plan.Exists(x => x.kind == EventTrialKind.Main && x.block < t.block);
+                if (t.kind == EventTrialKind.Practice)
+                    sb.Append("실험 방식을 익히는 연습입니다. 평가도 해 보지만 결과에는 쓰지 않습니다.\n\n");
+                else if (!firstMain)
+                    sb.Append("잠시 쉬어 가세요. 준비가 되면 트리거를 당겨 다음 라운드를 시작합니다.\n\n");
+                sb.Append("장치는 등 뒤에 있고, 시행마다 구슬, 망치, 기계 중 하나가 작동합니다. 돌아보지 말고 앞쪽 모니터를 봐 주세요.\n\n");
+                sb.Append("모니터에 장치 그림이 나오면 그 장치가 작동합니다. 빈 고리 모양이 나오면 어떤 장치인지 알려 주지 않는 것입니다.\n");
+                sb.Append("숫자 3, 2, 1이 나오면 1이 사라지는 순간 장치가 작동합니다. 숫자가 없으면 언제 작동할지 알 수 없습니다.\n\n");
+                sb.Append("오른손의 공구는 켜져 있을 때도 있고, 꺼져 있을 때도 있습니다. 시행이 끝나면 두 가지 질문에 답합니다.");
+                return sb.ToString();
+            }
             if (mode == Mode.Pilot3)
             {
                 if (t.kind == EventTrialKind.Practice)
@@ -1090,11 +1176,15 @@ namespace HapticLens
                 _bold = new GUIStyle(_style) { fontStyle = FontStyle.Bold, fontSize = 17 };
             }
             GUILayout.BeginArea(new Rect(10f, 10f, 600f, Screen.height - 20f), GUI.skin.box);
-            GUILayout.Label($"Event study ({mode}), experimenter", _bold);
+            GUILayout.Label($"Event study ({ModeName}), experimenter", _bold);
             if (_state == State.Setup) SetupGui();
             else SessionGui();
             GUILayout.EndArea();
         }
+
+        bool _olderPilots;
+
+        string ModeName => mode == Mode.Pilot3 ? "Experiment 1" : mode == Mode.Exp2 ? "Experiment 2" : mode.ToString();
 
         void SetupGui()
         {
@@ -1107,20 +1197,24 @@ namespace HapticLens
             if (int.TryParse(_pText, NumberStyles.Integer, Inv, out int pid) && pid > 0) participant = pid;
             if (int.TryParse(_firstText, NumberStyles.Integer, Inv, out int ft) && ft > 0) firstTrial = ft;
 
+            // the two experiments; the earlier pilots under "older pilots"
             GUILayout.BeginHorizontal();
-            GUILayout.Label("Mode", _style, GUILayout.Width(60f));
-            if (GUILayout.Toggle(mode == Mode.Pilot2, " Pilot 2 (48: vis x sound x env, 4 items)", _style, GUILayout.Width(300f))) mode = Mode.Pilot2;
-            if (GUILayout.Toggle(mode == Mode.Pilot, " Pilot 1 (vis x tool x env, realism)", _style, GUILayout.Width(270f))) mode = Mode.Pilot;
+            if (GUILayout.Toggle(mode == Mode.Pilot3, "Experiment 1", GUI.skin.button, GUILayout.Height(30f), GUILayout.Width(285f))) mode = Mode.Pilot3;
+            if (GUILayout.Toggle(mode == Mode.Exp2, "Experiment 2", GUI.skin.button, GUILayout.Height(30f), GUILayout.Width(285f))) mode = Mode.Exp2;
             GUILayout.EndHorizontal();
-            GUILayout.BeginHorizontal();
-            GUILayout.Label("", _style, GUILayout.Width(60f));
-            if (GUILayout.Toggle(mode == Mode.Pilot3, " Pilot 3 (108: Self/External/Unknown x vis x tool x event+haptic/event/none x ball/hammer/machine)", _style, GUILayout.Width(560f))) mode = Mode.Pilot3;
-            GUILayout.EndHorizontal();
-            GUILayout.BeginHorizontal();
-            GUILayout.Label("", _style, GUILayout.Width(60f));
-            if (GUILayout.Toggle(mode == Mode.Pilot1b, " Pilot 1b (96: pilot 1 x button shown/hidden x 3 rounds, realism + impact detection, interview)", _style, GUILayout.Width(520f))) mode = Mode.Pilot1b;
-            if (GUILayout.Toggle(mode == Mode.Study1, " Study 1 (4 x 16)", _style, GUILayout.Width(150f))) mode = Mode.Study1;
-            GUILayout.EndHorizontal();
+            GUILayout.Label(mode == Mode.Pilot3 ? "Exp 1 (108): Self / External / Unknown x in view / out of view x tool x event+haptic / event / none x ball / hammer / machine"
+                          : mode == Mode.Exp2 ? "Exp 2 (48): source known / unknown x countdown / none x tool x ball / hammer / machine x 2 rounds; rear, external, env haptics always on"
+                          : $"older pilot: {mode}", _style);
+            _olderPilots = GUILayout.Toggle(_olderPilots, " older pilots", _style);
+            if (_olderPilots)
+            {
+                GUILayout.BeginHorizontal();
+                if (GUILayout.Toggle(mode == Mode.Pilot, " Pilot 1", _style, GUILayout.Width(90f))) mode = Mode.Pilot;
+                if (GUILayout.Toggle(mode == Mode.Pilot1b, " Pilot 1b", _style, GUILayout.Width(100f))) mode = Mode.Pilot1b;
+                if (GUILayout.Toggle(mode == Mode.Pilot2, " Pilot 2", _style, GUILayout.Width(90f))) mode = Mode.Pilot2;
+                if (GUILayout.Toggle(mode == Mode.Study1, " Study 1", _style, GUILayout.Width(100f))) mode = Mode.Study1;
+                GUILayout.EndHorizontal();
+            }
             GUILayout.BeginHorizontal();
             practice = GUILayout.Toggle(practice, " practice (2)", _style, GUILayout.Width(110f));
             if (mode == Mode.Study1)
@@ -1145,7 +1239,7 @@ namespace HapticLens
             var plan = MakePlan();
             int rated = plan.FindAll(t => t.Rated).Count;
             GUILayout.Space(6f);
-            GUILayout.Label((mode != Mode.Study1 ? $"P{participant:00} {mode}; " : $"P{participant:00}: group {EventStudyPlan.Group(participant)}, blocks {EventStudyPlan.BlockOrder(participant)}; ") +
+            GUILayout.Label((mode != Mode.Study1 ? $"P{participant:00} {ModeName}; " : $"P{participant:00}: group {EventStudyPlan.Group(participant)}, blocks {EventStudyPlan.BlockOrder(participant)}; ") +
                             $"{plan.Count} trials ({rated} rated), about {Minutes(plan):0} min", _bold);
             if (GUILayout.Button("Start session", GUILayout.Height(34f))) StartSession();
             PlanList(plan, -1);

@@ -387,6 +387,27 @@ namespace HapticLens
         /// <summary>Fall time of the ball from the hopper to the plate (the planned impact of a No Impact trial).</summary>
         public float FallSeconds => FirstImpactDelay;
 
+        /// <summary>From the first impact (or the machine's onset) to the end of the event, seconds: the ball's last
+        /// bounce, the hammer's last strike, the machine running down.</summary>
+        public float EventDurationSec
+        {
+            get
+            {
+                switch (Trial.stimulus)
+                {
+                    case EventStimulus.Ball:
+                    {
+                        float t = BallFallSec, v = 9.81f * t, first = t;
+                        for (int k = 1; k < 4; k++) { v *= ballRestitution; t += 2f * v / 9.81f; }
+                        return t - first;
+                    }
+                    case EventStimulus.Hammer: return Mathf.Max(0, hammerStrikes - 1) * hammerPeriod;
+                    case EventStimulus.Machine: return Mathf.Max(0f, machineSec - MachineOnset);
+                    default: return 0.25f;
+                }
+            }
+        }
+
         /// <summary>Opens the hopper (ball) or the latch (pendulum): the event starts now.</summary>
         public void Release()
         {

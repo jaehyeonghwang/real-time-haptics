@@ -1,0 +1,16 @@
+﻿mode=Exp2
+participant=1
+group=1
+design=experiment 2 (mechanism): External, out of view, disconnected, no sound, drop button hidden, no lamps; Source information (Known: the monitor shows the icon of the source / Unknown: a neutral ring) x Temporal cue (Cued: 3, 2, 1 on the monitor over the last 3 s / Uncued) x Device x EnvHaptics x Stimulus (Ball, Hammer, Machine) = 48, 2 rounds = 96 trials, each round shuffled (twins never adjacent); timeline: 0 s icon and device state, event (impact / onset) at 3-8 s (each time 4x per cue level per round, once per source x haptics), questions 2 s after the end of the event; next trial 2 s after the last answer; Q realism, impact detection
+started=2026-12-26 20:23:40
+first_trial=8
+practice=True diagnostic=True detection=True
+cue_timing=fixed: the cue 5 s after the last answer or block page (hands and gaze not waited for, only logged)
+baseline_sec=0.83 post_sec=2.5 auto_delay_sec=1-1.8
+gain=1 combine=Sum
+analysis=64x64 71.7757 Hz (every frame), kernel SecondDifference, filter delay 8.3333 ms, readback immediate; envelope floor 0.1
+vibration=phase-based: hand view (the power tool in the right hand, layer 30) and environment view (impact rig, layer 29); out = clamp01(g (gate_hand amp_hand + gate_env amp_env)) to the right controller; left controller: clamp01(g gate_env amp_env) (impact only)
+sound=none
+item_realism=방금 손에 느껴진 감각은 얼마나 현실적이었습니까? [0 전혀 현실적이지 않음 .. 100 매우 현실적임]
+item_impact_detected=공구 자체의 진동 외에 환경에서 발생한 진동을 느꼈습니까? [예 | 아니오]
+item_detected=충격이 일어난 순간 손에서 진동을 느꼈습니까? [느꼈다 | 느끼지 못했다]

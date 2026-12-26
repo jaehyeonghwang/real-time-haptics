@@ -26,6 +26,10 @@ namespace HapticLens
             public bool ratingDemo; // the rating screen as it appears after a trial
             public EventStimulus stim; // the event shown in the scene
             public bool cycle;      // pilot 3: ball, hammer and machine in turn, one per event
+            public bool monitor;    // experiment 2: the front monitor shows the icon (and the countdown)
+            public bool hideSource; // experiment 2: the neutral ring instead of the source icon
+            public bool cued;       // experiment 2: 3, 2, 1 before the event
+            public bool mix;        // experiment 2: icon and countdown drawn at random for each event
         }
 
         List<TutStep> _tut;
@@ -43,6 +47,7 @@ namespace HapticLens
         List<TutStep> TutorialSteps()
         {
             if (mode == Mode.Pilot3) return Pilot3Steps();
+            if (mode == Mode.Exp2) return Exp2Steps();
             var steps = AllSteps();
             if (mode == Mode.Pilot2)
             {
@@ -113,6 +118,61 @@ namespace HapticLens
             };
         }
 
+        /// <summary>Experiment 2: the three events with their icons in front, the neutral ring, the countdown, then the devices behind.</summary>
+        List<TutStep> Exp2Steps()
+        {
+            var all = AllSteps();
+            Func<Transform> screen = () => monitor != null && monitor.icon != null ? monitor.icon.transform : rig.fixation;
+            return new List<TutStep>
+            {
+                all.Find(x => x.title == "실험 방법 안내"),
+                all.Find(x => x.scene == TutScene.Motor),
+                new TutStep { title = "모니터와 구슬", scene = TutScene.AutoFront, monitor = true, stim = EventStimulus.Ball, target = screen,
+                              body = "앞쪽 모니터에는 이번에 작동할 장치의 그림이 나옵니다.\n구슬 그림이 나오면 구슬이 떨어져 철판에 한 번 부딪힙니다.\n몇 번 지켜보세요." },
+                new TutStep { title = "망치", scene = TutScene.AutoFront, monitor = true, stim = EventStimulus.Hammer, target = screen,
+                              body = "망치 그림이 나오면\n망치가 철판을 여러 번 두드립니다." },
+                new TutStep { title = "기계", scene = TutScene.AutoFront, monitor = true, stim = EventStimulus.Machine, target = screen,
+                              body = "기계 그림이 나오면\n철판 위의 기계가 잠시 돌아가며 떨립니다." },
+                new TutStep { title = "알려 주지 않는 시행", scene = TutScene.AutoFront, monitor = true, hideSource = true, cycle = true, target = screen,
+                              body = "빈 고리 모양이 나오면 어떤 장치가 작동할지\n알려 주지 않는 것입니다.\n세 장치 중 하나가 작동합니다." },
+                new TutStep { title = "카운트다운", scene = TutScene.AutoFront, monitor = true, cued = true, cycle = true, target = screen,
+                              body = "그림 아래에 3, 2, 1이 나오는 시행도 있습니다.\n1이 사라지는 순간 장치가 작동합니다.\n숫자가 없으면 언제 작동할지 알 수 없습니다." },
+                new TutStep { title = "등 뒤에 있는 장치", scene = TutScene.AutoRear, monitor = true, mix = true, cycle = true, target = screen,
+                              body = "실험에서는 장치가 항상 등 뒤에 있습니다.\n돌아보지 말고 앞쪽 모니터를 보세요.\n작동은 손의 진동으로만 느낄 수 있습니다." },
+                new TutStep { title = "평가", body = "시행이 끝날 때마다 두 가지를 묻습니다.\n1. 손에 느껴진 감각이 얼마나 현실적이었는지 (0~100)\n2. 공구 진동 말고 환경에서 온 진동을 느꼈는지 (예 / 아니오)" },
+                all.Find(x => x.ratingDemo),
+                new TutStep { title = "준비 완료", body = "실험은 두 라운드로 진행하고, 라운드 사이에 쉬는 시간이 있습니다.\n\n이제 시행을 시작합니다.\n잘 모르겠으면 실험자에게 물어보세요." },
+            };
+        }
+
+        /// <summary>Experiment 2 tutorial: the device works by itself, announced on the monitor; no lamp, no button.</summary>
+        void UpdateTutExp2(TutStep st, double now)
+        {
+            if (!rig.Released && _tutCueAt < 0 && now >= _tutNext)
+            {
+                bool known = st.mix ? UnityEngine.Random.value < 0.5f : !st.hideSource;
+                bool cued = st.mix ? UnityEngine.Random.value < 0.5f : st.cued;
+                double at = now + (cued ? 3.2 : UnityEngine.Random.Range(2f, 4.5f));
+                rig.ScheduleAuto(at - rig.FallSeconds, true, true);
+                if (monitor != null && st.monitor)
+                {
+                    if (!monitor.gameObject.activeSelf) monitor.gameObject.SetActive(true);
+                    monitor.Show(TutStim(st), known);
+                    monitor.Countdown(at, cued);
+                }
+                _tutCueAt = now;
+            }
+            if (rig.ImpactTime > 0 && now - rig.ImpactTime > rig.EventDurationSec + 1.5)
+            {
+                if (st.cycle) { _tutStim++; SetTutScene(st.scene, TutStim(st)); }
+                rig.ResetEvent();
+                haptics.ResetSignals();
+                if (monitor != null) monitor.Clear();
+                _tutCueAt = -1;
+                _tutNext = now + 1.0;
+            }
+        }
+
         EventStimulus TutStim(TutStep st) => st.cycle ? EventStudyPlan.Pilot3Stimuli[_tutStim % EventStudyPlan.Pilot3Stimuli.Length] : st.stim;
 
         void StartTutorial()
@@ -152,20 +212,21 @@ namespace HapticLens
             rig.Cue(false);
             haptics.gateHand = haptics.gateEnv = 0f;
             haptics.Silence();
+            if (monitor != null) monitor.Clear();
             if (scene == TutScene.None) return;
             var t = new EventTrial
             {
                 number = 0, blockName = "tutorial", kind = EventTrialKind.Practice, connectivity = EventConnectivity.Disconnected,
                 causation = scene == TutScene.SelfFront || scene == TutScene.SelfHidden ? EventCausation.Self
                           : scene == TutScene.Unknown ? EventCausation.Unknown : EventCausation.External,
-                triggerHidden = scene == TutScene.SelfHidden || scene == TutScene.Unknown,
+                triggerHidden = scene == TutScene.SelfHidden || scene == TutScene.Unknown || mode == Mode.Exp2,
                 visibility = scene == TutScene.AutoRear ? EventVisibility.OutOfView : EventVisibility.InView,
                 device = scene == TutScene.Motor ? EventDeviceState.Operating : EventDeviceState.Idle,
                 environmentHaptics = scene != TutScene.Motor, stimulus = stim,
                 sound = mode == Mode.Pilot2, // the tutorial lets the participant hear the impact once
             };
-            rig.ExternalPress = ExternalPress;
-            rig.Configure(t);
+            ConfigureRig(t);
+            if (monitor != null) monitor.Clear();
             haptics.ResetSignals();
             haptics.gateHand = scene == TutScene.Motor ? 1f : 0f;
             haptics.gateEnv = scene == TutScene.Motor ? 0f : 1f;
@@ -178,7 +239,8 @@ namespace HapticLens
             double now = Time.timeAsDouble;
 
             // the device: a drop every few seconds (automatic), or on the participant's left trigger
-            if (st.scene != TutScene.None && st.scene != TutScene.Motor)
+            if (mode == Mode.Exp2 && st.scene != TutScene.None && st.scene != TutScene.Motor) UpdateTutExp2(st, now);
+            else if (st.scene != TutScene.None && st.scene != TutScene.Motor)
             {
                 bool self = st.scene == TutScene.SelfFront || st.scene == TutScene.SelfHidden;
                 bool unknown = st.scene == TutScene.Unknown;

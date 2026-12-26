@@ -49,6 +49,9 @@ namespace HapticLens
         public bool sound;      // pilot 2: the impact is audible (spatial sound at the plate)
         public bool triggerHidden; // pilot 1b: the drop button on the left is not shown (the cue lamp is at the marker)
         public bool noImpact;   // pilot 3: nothing falls (Event-Haptic condition No Impact)
+        public bool sourceKnown; // experiment 2: the monitor shows the icon of the source (else a neutral icon)
+        public bool temporalCue; // experiment 2: the monitor counts 3, 2, 1 before the event
+        public float eventAt;   // experiment 2: the event (impact / onset) this many seconds after the start (0 = not used)
 
         public EventHapticCondition EventHaptic => noImpact ? EventHapticCondition.NoImpact
             : environmentHaptics ? EventHapticCondition.ImpactHaptic : EventHapticCondition.ImpactOnly;
@@ -59,11 +62,13 @@ namespace HapticLens
 
         public string Code =>
             $"{(connectivity == EventConnectivity.Connected ? "Con" : "Dis")}-{(causation == EventCausation.Self ? "Self" : causation == EventCausation.External ? "Ext" : "Unk")}-" +
-            $"{(visibility == EventVisibility.InView ? "In" : "Out")}-{device}-{(environmentHaptics ? "On" : "Off")}-{stimulus}" + (sound ? "-Snd" : "") + (triggerHidden && causation != EventCausation.Unknown ? "-NoBtn" : "") + (noImpact ? "-NoImpact" : "");
+            $"{(visibility == EventVisibility.InView ? "In" : "Out")}-{device}-{(environmentHaptics ? "On" : "Off")}-{stimulus}" + (sound ? "-Snd" : "") + (triggerHidden && causation != EventCausation.Unknown && eventAt <= 0f ? "-NoBtn" : "") + (noImpact ? "-NoImpact" : "") +
+            (eventAt > 0f ? $"-{(sourceKnown ? "Known" : "Unknown")}-{(temporalCue ? "Cued" : "Uncued")}-T{eventAt:0}" : "");
 
         /// <summary>Same situation apart from the haptics (On / Off twins).</summary>
         public bool SameSituation(in EventTrial o) =>
-            connectivity == o.connectivity && causation == o.causation && visibility == o.visibility && device == o.device && stimulus == o.stimulus && sound == o.sound && triggerHidden == o.triggerHidden;
+            connectivity == o.connectivity && causation == o.causation && visibility == o.visibility && device == o.device && stimulus == o.stimulus && sound == o.sound && triggerHidden == o.triggerHidden
+            && sourceKnown == o.sourceKnown && temporalCue == o.temporalCue;
     }
 
     /// <summary>
@@ -245,6 +250,70 @@ namespace HapticLens
             var sb = new StringBuilder();
             foreach (int k in row) sb.Append("SEU"[k]);
             return sb.ToString();
+        }
+
+        /// <summary>Event times of experiment 2, seconds after the start of the trial.</summary>
+        public static readonly float[] Exp2Times = { 3f, 4f, 5f, 6f, 7f, 8f };
+
+        /// <summary>
+        /// Experiment 2 (mechanism): External, out of view, disconnected, no sound, no No Impact trials, the drop button
+        /// hidden, no lamps. Source information (Known: the monitor shows the source's icon / Unknown: a neutral icon) x
+        /// Temporal cue (Cued: 3, 2, 1 on the monitor before the event / Uncued) x Device x Stimulus (ball, hammer,
+        /// machine) = 24, the environmental haptic always on; two rounds = 48 trials, each round ordered by the rules.
+        /// Event time 3-8 s after the start: in each round every (cue, source) group of six (device x stimulus) takes the
+        /// six times once, so each time comes twice per cue level, and equally often with both source levels. Practice: 4 trials, one per source x cue.
+        /// </summary>
+        public static List<EventTrial> MakeExp2(int participant, bool practice = true, int rounds = 2)
+        {
+            int p = Math.Max(1, participant);
+            var plan = new List<EventTrial>();
+            var rng = new Random(unchecked(p * 7919 + 211));
+            int block = 0;
+            if (practice)
+            {
+                block++;
+                var stims = new[] { EventStimulus.Ball, EventStimulus.Hammer, EventStimulus.Machine, EventStimulus.Ball };
+                var known = new[] { true, true, false, false };
+                var cued = new[] { true, false, true, false };
+                var times = new[] { 4f, 6f, 5f, 3f };
+                for (int k = 0; k < 4; k++)
+                    plan.Add(Exp2Cell(block, "P", EventTrialKind.Practice, known[k], cued[k], k % 2 == 0 ? EventDeviceState.Idle : EventDeviceState.Operating, true, stims[k], times[k], 0));
+            }
+            for (int r = 0; r < Math.Max(1, rounds); r++)
+            {
+                block++;
+                var cells = new List<EventTrial>();
+                foreach (bool cue in new[] { true, false })
+                foreach (bool known in new[] { true, false })
+                {
+                    var t = new List<float>(Exp2Times);
+                    for (int i = t.Count - 1; i > 0; i--) { int j = rng.Next(i + 1); (t[i], t[j]) = (t[j], t[i]); }
+                    int k = 0;
+                    foreach (var dev in new[] { EventDeviceState.Idle, EventDeviceState.Operating })
+                    foreach (var stim in Pilot3Stimuli)
+                        cells.Add(Exp2Cell(block, $"R{r + 1}", EventTrialKind.Main, known, cue, dev, true, stim, t[k++], r + 1));
+                }
+                AddShuffled(plan, cells, Seed(p, block));
+            }
+            for (int i = 0; i < plan.Count; i++)
+            {
+                var t = plan[i];
+                t.number = i + 1;
+                plan[i] = t;
+            }
+            return plan;
+        }
+
+        static EventTrial Exp2Cell(int block, string name, EventTrialKind kind, bool known, bool cue, EventDeviceState dev, bool env,
+                                   EventStimulus stim, float at, int round)
+        {
+            var c = Cell(block, name, kind, EventConnectivity.Disconnected, EventCausation.External, EventVisibility.OutOfView, dev, env, stim);
+            c.triggerHidden = true;
+            c.sourceKnown = known;
+            c.temporalCue = cue;
+            c.eventAt = at;
+            c.round = round;
+            return c;
         }
 
         /// <summary>The stimuli of pilot 3: single impact, repeated impact, continuous vibration.</summary>
@@ -434,15 +503,20 @@ namespace HapticLens
 
         static bool Search(List<EventTrial> cells, Random rng, out List<EventTrial> order)
         {
-            bool mixed = false, sounds = false;
-            foreach (var c in cells) { mixed |= c.stimulus != cells[0].stimulus; sounds |= c.sound != cells[0].sound; }
+            bool mixed = false, sounds = false, envs = false;
+            foreach (var c in cells)
+            {
+                mixed |= c.stimulus != cells[0].stimulus;
+                sounds |= c.sound != cells[0].sound;
+                envs |= c.environmentHaptics != cells[0].environmentHaptics;
+            }
             var left = new List<EventTrial>(cells);
             order = new List<EventTrial>(cells.Count);
             int steps = 0;
-            return Extend(order, left, rng, mixed, sounds, ref steps);
+            return Extend(order, left, rng, mixed, sounds, envs, ref steps);
         }
 
-        static bool Extend(List<EventTrial> order, List<EventTrial> left, Random rng, bool mixed, bool sounds, ref int steps)
+        static bool Extend(List<EventTrial> order, List<EventTrial> left, Random rng, bool mixed, bool sounds, bool envs, ref int steps)
         {
             if (left.Count == 0) return true;
             if (++steps > 500000) return false;
@@ -458,10 +532,10 @@ namespace HapticLens
                 if (same) continue;
                 tried.Add(c);
                 order.Add(c);
-                if (Keeps(order, mixed, sounds) && Feasible(order, left, i, mixed, sounds))
+                if (Keeps(order, mixed, sounds, envs) && Feasible(order, left, i, mixed, sounds, envs))
                 {
                     left.RemoveAt(i);
-                    if (Extend(order, left, rng, mixed, sounds, ref steps)) return true;
+                    if (Extend(order, left, rng, mixed, sounds, envs, ref steps)) return true;
                     left.Insert(i, c);
                 }
                 order.RemoveAt(order.Count - 1);
@@ -474,14 +548,19 @@ namespace HapticLens
         /// at most 3 of one stimulus in a row (when the block has both).</summary>
         public static bool Keeps(IList<EventTrial> order)
         {
-            bool mixed = false, sounds = false;
-            for (int i = 1; i < order.Count; i++) { mixed |= order[i].stimulus != order[0].stimulus; sounds |= order[i].sound != order[0].sound; }
-            return Keeps(order, mixed, sounds);
+            bool mixed = false, sounds = false, envs = false;
+            for (int i = 1; i < order.Count; i++)
+            {
+                mixed |= order[i].stimulus != order[0].stimulus;
+                sounds |= order[i].sound != order[0].sound;
+                envs |= order[i].environmentHaptics != order[0].environmentHaptics;
+            }
+            return Keeps(order, mixed, sounds, envs);
         }
 
         /// <summary>Can the cells left (all but <paramref name="skip"/>) still follow <paramref name="order"/>? No
         /// Impact cells need a gap between each other; a run of 3 needs a cell of another kind after it.</summary>
-        static bool Feasible(List<EventTrial> order, List<EventTrial> left, int skip, bool mixed, bool sounds)
+        static bool Feasible(List<EventTrial> order, List<EventTrial> left, int skip, bool mixed, bool sounds, bool envs)
         {
             int n = left.Count - 1;
             if (n <= 0) return true;
@@ -498,7 +577,7 @@ namespace HapticLens
             }
             var last = order[order.Count - 1];
             if (noImpact > (last.noImpact ? n / 2 : (n + 1) / 2)) return false;
-            if (!RoomFor(order, t => t.environmentHaptics ? 1 : 0, 1, on, n) || !RoomFor(order, t => t.environmentHaptics ? 1 : 0, 0, n - on, n)) return false;
+            if (envs && (!RoomFor(order, t => t.environmentHaptics ? 1 : 0, 1, on, n) || !RoomFor(order, t => t.environmentHaptics ? 1 : 0, 0, n - on, n))) return false;
             if (sounds && (!RoomFor(order, t => t.sound ? 1 : 0, 1, snd, n) || !RoomFor(order, t => t.sound ? 1 : 0, 0, n - snd, n))) return false;
             if (mixed)
                 for (int k = 0; k < stim.Length; k++)
@@ -516,14 +595,14 @@ namespace HapticLens
         }
 
         /// <summary>The rules with the varying factors given (a part of a block does not show them).</summary>
-        static bool Keeps(IList<EventTrial> order, bool mixed, bool sounds)
+        static bool Keeps(IList<EventTrial> order, bool mixed, bool sounds, bool envs)
         {
             for (int i = 1; i < order.Count; i++)
                 if (order[i].SameSituation(order[i - 1])) return false;
             for (int i = 1; i < order.Count; i++)
                 if (order[i].noImpact && order[i - 1].noImpact) return false;
             // a run rule applies only to a factor that varies inside the block
-            return MaxRun(order, t => t.environmentHaptics ? 1 : 0) <= 3 && (!sounds || MaxRun(order, t => t.sound ? 1 : 0) <= 3)
+            return (!envs || MaxRun(order, t => t.environmentHaptics ? 1 : 0) <= 3) && (!sounds || MaxRun(order, t => t.sound ? 1 : 0) <= 3)
                    && (!mixed || MaxRun(order, t => (int)t.stimulus) <= 3);
         }
 
@@ -540,14 +619,16 @@ namespace HapticLens
             return best;
         }
 
-        public const string CsvHeader = "participant,group,trial,block,block_name,round,kind,code,connectivity,causation,visibility,device,env_haptics,stimulus,sound,trigger,event_haptic";
+        public const string CsvHeader = "participant,group,trial,block,block_name,round,kind,code,connectivity,causation,visibility,device,env_haptics,stimulus,sound,trigger,event_haptic,source_info,temporal_cue,event_at";
 
         public static void AppendCsv(StringBuilder sb, int participant, EventTrial t)
         {
             sb.Append(participant).Append(',').Append(Group(participant)).Append(',').Append(t.number).Append(',').Append(t.block).Append(',')
               .Append(t.blockName).Append(',').Append(t.round).Append(',').Append(t.kind).Append(',').Append(t.Code).Append(',').Append(t.connectivity).Append(',')
               .Append(t.causation).Append(',').Append(t.visibility).Append(',').Append(t.device).Append(',')
-              .Append(t.environmentHaptics ? "On" : "Off").Append(',').Append(t.stimulus).Append(',').Append(t.sound ? "On" : "Off").Append(',').Append(t.triggerHidden ? "Hidden" : "Shown").Append(',').Append(t.EventHaptic);
+              .Append(t.environmentHaptics ? "On" : "Off").Append(',').Append(t.stimulus).Append(',').Append(t.sound ? "On" : "Off").Append(',').Append(t.triggerHidden ? "Hidden" : "Shown").Append(',').Append(t.EventHaptic).Append(',')
+              .Append(t.eventAt > 0f ? (t.sourceKnown ? "Known" : "Unknown") : "").Append(',').Append(t.eventAt > 0f ? (t.temporalCue ? "Cued" : "Uncued") : "").Append(',')
+              .Append(t.eventAt > 0f ? t.eventAt.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) : "");
         }
     }
 }

@@ -19,7 +19,7 @@ namespace HapticLens.EditorTools
     /// </summary>
     public static class EventStudyBuilder
     {
-        public const int BuildVersion = 8;
+        public const int BuildVersion = 9;
         public const string ScenePath = "Assets/HapticLens/Scenarios/EventStudy.unity";
         const int HandLayer = 30, EventLayer = 29, UiLayer = 5;
         const float BenchTop = 0.9f, EyeHeight = 1.6f;
@@ -113,6 +113,23 @@ namespace HapticLens.EditorTools
             var markerCue = B.Part(fixBoard, PrimitiveType.Sphere, "Marker Cue Lamp", new Vector3(0.055f, BenchTop + 0.24f, -0.012f), Vector3.one * 0.025f,
                 LampMat("Lamp", Color.gray), default, false).GetComponent<Renderer>();
             markerCue.gameObject.SetActive(false);
+
+            // experiment 2: a monitor just in front of the fixation board (it covers the board): source icon and countdown
+            var monitorRoot = B.Pivot(env, "Front Monitor", new Vector3(0f, BenchTop + 0.26f, zRow + 0.2f - 0.03f));
+            B.Part(monitorRoot, PrimitiveType.Cube, "Bezel", Vector3.zero, new Vector3(0.30f, 0.22f, 0.015f), M(p, "Monitor Bezel", new Color(0.12f, 0.12f, 0.13f), "plain"), default, false);
+            B.Part(monitorRoot, PrimitiveType.Quad, "Screen", new Vector3(0f, 0f, -0.0085f), new Vector3(0.27f, 0.19f, 1f), LampMat("Monitor Screen", new Color(0.05f, 0.06f, 0.08f)), default, false);
+            var iconMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/HapticLens/Demo/Generated/Evt Monitor Icon.mat");
+            if (iconMat == null)
+            {
+                iconMat = new Material(Shader.Find("Unlit/Transparent")) { name = "Evt Monitor Icon" };
+                AssetDatabase.CreateAsset(iconMat, "Assets/HapticLens/Demo/Generated/Evt Monitor Icon.mat");
+            }
+            var iconQuad = B.Part(monitorRoot, PrimitiveType.Quad, "Icon", new Vector3(0f, 0.025f, -0.0095f), new Vector3(0.11f, 0.11f, 1f), iconMat, default, false).GetComponent<Renderer>();
+            var countAnchor = B.Pivot(monitorRoot, "Countdown Anchor", new Vector3(0f, -0.062f, -0.0095f));
+            var monitor = monitorRoot.gameObject.AddComponent<EventStudyMonitor>();
+            monitor.icon = iconQuad;
+            monitor.countAnchor = countAnchor;
+            monitorRoot.gameObject.SetActive(false);
 
             // ---------------------------------------------------------------- impact rig (layer 29)
             var rigRoot = B.Pivot(env, "Impact Rig", mounts[0].position, mounts[0].eulerAngles);
@@ -329,7 +346,8 @@ namespace HapticLens.EditorTools
             exp.rig = rig;
             exp.haptics = haptics;
             exp.colorMaterial = LampMat("Panel Color", Color.white);
-            exp.mode = EventStudyExperiment.Mode.Pilot3;
+            exp.monitor = monitor;
+            exp.mode = EventStudyExperiment.Mode.Exp2;
             exp.baselineSec = 0.83f; // the cue lamp lights soon after the start (was 2.5 s)
 
             // desktop only (off with a headset): looking at the fixation target
