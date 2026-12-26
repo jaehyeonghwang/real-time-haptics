@@ -22,8 +22,10 @@ namespace HapticLens
     /// </summary>
     public enum EventDeviceState { Idle, Operating, OperatingSilentHand }
 
-    /// <summary>The impact: a steel ball dropped from the hopper, or the pendulum hammer swinging down onto the plate.</summary>
-    public enum EventStimulus { Ball, Pendulum }
+    /// <summary>The event at the plate: a steel ball dropped from the hopper (single impact), the pendulum hammer
+    /// swinging down onto the plate (study 1), a motor-driven hammer striking the plate several times (repeated
+    /// impact), or a small machine on the plate that runs for a while on its own (continuous vibration).</summary>
+    public enum EventStimulus { Ball, Pendulum, Hammer, Machine }
 
     /// <summary>Practice (rated, not analysed), Main (the 4 x 16 blocks), Diagnostic (motor runs, its vibration
     /// withheld), Detection (did the hands feel the impact?).</summary>
@@ -237,21 +239,24 @@ namespace HapticLens
         static readonly int[][] Williams3 = { new[] { 0, 1, 2 }, new[] { 1, 2, 0 }, new[] { 2, 0, 1 }, new[] { 2, 1, 0 }, new[] { 0, 2, 1 }, new[] { 1, 0, 2 } };
 
         /// <summary>Block order of a pilot 3 round, as context letters (S = Self, E = External, U = Unknown).</summary>
-        public static string Pilot3Order(int participant, int round)
+        public static string Pilot3Order(int participant, int round, int rounds = 1)
         {
-            var row = Williams3[((Math.Max(1, participant) - 1) * 3 + round) % 6];
+            var row = Williams3[((Math.Max(1, participant) - 1) * rounds + round) % 6];
             var sb = new StringBuilder();
             foreach (int k in row) sb.Append("SEU"[k]);
             return sb.ToString();
         }
 
+        /// <summary>The stimuli of pilot 3: single impact, repeated impact, continuous vibration.</summary>
+        public static readonly EventStimulus[] Pilot3Stimuli = { EventStimulus.Ball, EventStimulus.Hammer, EventStimulus.Machine };
+
         /// <summary>
-        /// Pilot 3: Disconnected, ball, no sound. Causal context blocked (Self: the participant presses the button;
-        /// External: the dispenser's arm presses the lever, blue lamp; Unknown: no button, no lamp, no arm, the ball just
-        /// falls). Inside each block of 12: Visibility x Device x Event-Haptic (Impact+Haptic, Impact only, No impact),
-        /// shuffled. 3 rounds x 3 blocks x 12 = 108 trials (3 x 2 x 2 x 3 = 36 conditions x 3).
+        /// Pilot 3: Disconnected, no sound. Causal context blocked (Self: the participant presses the button; External:
+        /// the dispenser's arm presses the lever, blue lamps; Unknown: no button, no lamp, no arm, the event just
+        /// happens). Inside each block of 36: Visibility x Device x Event-Haptic (Event+Haptic, Event only, No event) x
+        /// Stimulus (ball drop, hammer, machine), ordered by the rules. 1 round x 3 blocks x 36 = 108 trials.
         /// </summary>
-        public static List<EventTrial> MakePilot3(int participant, bool practice = true, int rounds = 3)
+        public static List<EventTrial> MakePilot3(int participant, bool practice = true, int rounds = 1)
         {
             int p = Math.Max(1, participant);
             var plan = new List<EventTrial>();
@@ -260,13 +265,13 @@ namespace HapticLens
             if (practice)
             {
                 block++;
-                plan.Add(Pilot3Cell(block, "P", EventTrialKind.Practice, EventCausation.Self, EventVisibility.InView, EventDeviceState.Idle, EventHapticCondition.ImpactHaptic, 0));
-                plan.Add(Pilot3Cell(block, "P", EventTrialKind.Practice, EventCausation.External, EventVisibility.InView, EventDeviceState.Operating, EventHapticCondition.ImpactOnly, 0));
-                plan.Add(Pilot3Cell(block, "P", EventTrialKind.Practice, EventCausation.Unknown, EventVisibility.OutOfView, EventDeviceState.Idle, EventHapticCondition.NoImpact, 0));
+                plan.Add(Pilot3Cell(block, "P", EventTrialKind.Practice, EventCausation.Self, EventVisibility.InView, EventDeviceState.Idle, EventHapticCondition.ImpactHaptic, EventStimulus.Ball, 0));
+                plan.Add(Pilot3Cell(block, "P", EventTrialKind.Practice, EventCausation.External, EventVisibility.InView, EventDeviceState.Operating, EventHapticCondition.ImpactOnly, EventStimulus.Hammer, 0));
+                plan.Add(Pilot3Cell(block, "P", EventTrialKind.Practice, EventCausation.Unknown, EventVisibility.InView, EventDeviceState.Idle, EventHapticCondition.ImpactHaptic, EventStimulus.Machine, 0));
             }
             for (int r = 0; r < Math.Max(1, rounds); r++)
             {
-                var row = Williams3[((p - 1) * 3 + r) % 6];
+                var row = Williams3[((p - 1) * rounds + r) % 6];
                 foreach (int k in row)
                 {
                     block++;
@@ -275,7 +280,8 @@ namespace HapticLens
                     foreach (EventVisibility vis in Enum.GetValues(typeof(EventVisibility)))
                     foreach (var dev in new[] { EventDeviceState.Idle, EventDeviceState.Operating })
                     foreach (EventHapticCondition ev in Enum.GetValues(typeof(EventHapticCondition)))
-                        cells.Add(Pilot3Cell(block, $"R{r + 1}-{cause}", EventTrialKind.Main, cause, vis, dev, ev, r + 1));
+                    foreach (var stim in Pilot3Stimuli)
+                        cells.Add(Pilot3Cell(block, rounds > 1 ? $"R{r + 1}-{cause}" : cause.ToString(), EventTrialKind.Main, cause, vis, dev, ev, stim, r + 1));
                     AddShuffled(plan, cells, Seed(p, block));
                 }
             }
@@ -289,9 +295,9 @@ namespace HapticLens
         }
 
         static EventTrial Pilot3Cell(int block, string name, EventTrialKind kind, EventCausation cause, EventVisibility vis,
-                                     EventDeviceState dev, EventHapticCondition ev, int round)
+                                     EventDeviceState dev, EventHapticCondition ev, EventStimulus stim, int round)
         {
-            var c = Cell(block, name, kind, EventConnectivity.Disconnected, cause, vis, dev, ev == EventHapticCondition.ImpactHaptic, EventStimulus.Ball);
+            var c = Cell(block, name, kind, EventConnectivity.Disconnected, cause, vis, dev, ev == EventHapticCondition.ImpactHaptic, stim);
             c.noImpact = ev == EventHapticCondition.NoImpact;
             c.triggerHidden = cause == EventCausation.Unknown;
             c.round = round;
@@ -402,11 +408,18 @@ namespace HapticLens
             };
 
         /// <summary>Fisher-Yates with the given seed, redrawn until the order keeps the rules (deterministic: the same
-        /// seed gives the same order). After 20000 draws the last one is kept (does not happen for 8 or 16 cells).</summary>
+        /// seed gives the same order). Blocks above 16 cells (pilot 3: 36), where a random draw almost never keeps the
+        /// rules, are built trial by trial instead: a seeded depth-first search that tries the remaining cells in a
+        /// shuffled order and backs up when a rule breaks. If neither finds an order the last draw is kept.</summary>
         static void AddShuffled(List<EventTrial> plan, List<EventTrial> cells, int seed)
         {
             var rng = new Random(seed);
             var order = new List<EventTrial>(cells);
+            if (cells.Count > 16 && Search(cells, rng, out var found))
+            {
+                plan.AddRange(found);
+                return;
+            }
             for (int attempt = 0; attempt < 20000; attempt++)
             {
                 for (int i = order.Count - 1; i > 0; i--)
@@ -419,18 +432,96 @@ namespace HapticLens
             plan.AddRange(order);
         }
 
+        static bool Search(List<EventTrial> cells, Random rng, out List<EventTrial> order)
+        {
+            bool mixed = false, sounds = false;
+            foreach (var c in cells) { mixed |= c.stimulus != cells[0].stimulus; sounds |= c.sound != cells[0].sound; }
+            var left = new List<EventTrial>(cells);
+            order = new List<EventTrial>(cells.Count);
+            int steps = 0;
+            return Extend(order, left, rng, mixed, sounds, ref steps);
+        }
+
+        static bool Extend(List<EventTrial> order, List<EventTrial> left, Random rng, bool mixed, bool sounds, ref int steps)
+        {
+            if (left.Count == 0) return true;
+            if (++steps > 500000) return false;
+            var idx = new List<int>();
+            for (int i = 0; i < left.Count; i++) idx.Add(i);
+            for (int i = idx.Count - 1; i > 0; i--) { int j = rng.Next(i + 1); (idx[i], idx[j]) = (idx[j], idx[i]); }
+            var tried = new List<EventTrial>();
+            foreach (int i in idx)
+            {
+                var c = left[i];
+                bool same = false;
+                foreach (var x in tried) same |= x.Equals(c); // identical cells (none in practice) are one choice
+                if (same) continue;
+                tried.Add(c);
+                order.Add(c);
+                if (Keeps(order, mixed, sounds) && Feasible(order, left, i, mixed, sounds))
+                {
+                    left.RemoveAt(i);
+                    if (Extend(order, left, rng, mixed, sounds, ref steps)) return true;
+                    left.Insert(i, c);
+                }
+                order.RemoveAt(order.Count - 1);
+                if (steps > 500000) return false;
+            }
+            return false;
+        }
+
         /// <summary>The ordering rules: twins (same situation, On vs Off) never adjacent; at most 3 On or Off in a row;
         /// at most 3 of one stimulus in a row (when the block has both).</summary>
         public static bool Keeps(IList<EventTrial> order)
         {
+            bool mixed = false, sounds = false;
+            for (int i = 1; i < order.Count; i++) { mixed |= order[i].stimulus != order[0].stimulus; sounds |= order[i].sound != order[0].sound; }
+            return Keeps(order, mixed, sounds);
+        }
+
+        /// <summary>Can the cells left (all but <paramref name="skip"/>) still follow <paramref name="order"/>? No
+        /// Impact cells need a gap between each other; a run of 3 needs a cell of another kind after it.</summary>
+        static bool Feasible(List<EventTrial> order, List<EventTrial> left, int skip, bool mixed, bool sounds)
+        {
+            int n = left.Count - 1;
+            if (n <= 0) return true;
+            int noImpact = 0, on = 0, snd = 0;
+            var stim = new int[4];
+            for (int i = 0; i < left.Count; i++)
+            {
+                if (i == skip) continue;
+                var c = left[i];
+                if (c.noImpact) noImpact++;
+                if (c.environmentHaptics) on++;
+                if (c.sound) snd++;
+                stim[(int)c.stimulus]++;
+            }
+            var last = order[order.Count - 1];
+            if (noImpact > (last.noImpact ? n / 2 : (n + 1) / 2)) return false;
+            if (!RoomFor(order, t => t.environmentHaptics ? 1 : 0, 1, on, n) || !RoomFor(order, t => t.environmentHaptics ? 1 : 0, 0, n - on, n)) return false;
+            if (sounds && (!RoomFor(order, t => t.sound ? 1 : 0, 1, snd, n) || !RoomFor(order, t => t.sound ? 1 : 0, 0, n - snd, n))) return false;
+            if (mixed)
+                for (int k = 0; k < stim.Length; k++)
+                    if (!RoomFor(order, t => (int)t.stimulus, k, stim[k], n)) return false;
+            return true;
+        }
+
+        /// <summary><paramref name="count"/> cells of kind <paramref name="kind"/> among the <paramref name="n"/> left fit in
+        /// runs of at most 3 (the run at the end of the order counts).</summary>
+        static bool RoomFor(List<EventTrial> order, Func<EventTrial, int> key, int kind, int count, int n)
+        {
+            int run = 0;
+            for (int i = order.Count - 1; i >= 0 && key(order[i]) == kind; i--) run++;
+            return count <= (3 - run) + 3 * (n - count);
+        }
+
+        /// <summary>The rules with the varying factors given (a part of a block does not show them).</summary>
+        static bool Keeps(IList<EventTrial> order, bool mixed, bool sounds)
+        {
             for (int i = 1; i < order.Count; i++)
                 if (order[i].SameSituation(order[i - 1])) return false;
-            bool mixed = false;
-            for (int i = 1; i < order.Count; i++) mixed |= order[i].stimulus != order[0].stimulus;
             for (int i = 1; i < order.Count; i++)
                 if (order[i].noImpact && order[i - 1].noImpact) return false;
-            bool sounds = false;
-            for (int i = 1; i < order.Count; i++) sounds |= order[i].sound != order[0].sound;
             // a run rule applies only to a factor that varies inside the block
             return MaxRun(order, t => t.environmentHaptics ? 1 : 0) <= 3 && (!sounds || MaxRun(order, t => t.sound ? 1 : 0) <= 3)
                    && (!mixed || MaxRun(order, t => (int)t.stimulus) <= 3);

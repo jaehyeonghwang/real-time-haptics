@@ -19,7 +19,7 @@ namespace HapticLens.EditorTools
     /// </summary>
     public static class EventStudyBuilder
     {
-        public const int BuildVersion = 6;
+        public const int BuildVersion = 8;
         public const string ScenePath = "Assets/HapticLens/Scenarios/EventStudy.unity";
         const int HandLayer = 30, EventLayer = 29, UiLayer = 5;
         const float BenchTop = 0.9f, EyeHeight = 1.6f;
@@ -129,10 +129,12 @@ namespace HapticLens.EditorTools
             // ball hopper on a post: the ball rests on a flap under the tube
             B.Part(rigRoot, PrimitiveType.Cube, "Hopper Post", new Vector3(-0.135f, 0.26f, 0f), new Vector3(0.02f, 0.5f, 0.02f), steel, default, false);
             B.Part(rigRoot, PrimitiveType.Cube, "Hopper Arm", new Vector3(-0.07f, 0.47f, 0f), new Vector3(0.13f, 0.015f, 0.02f), steel, default, false);
-            B.Part(rigRoot, PrimitiveType.Cylinder, "Hopper Tube", new Vector3(0f, 0.43f, 0f), new Vector3(0.056f, 0.04f, 0.056f), dark, default, false);
-            var flap = B.Pivot(rigRoot, "Hopper Flap", new Vector3(-0.03f, 0.388f, 0f));
+            // the tube, flap and ball are shown in ball trials only (the post, lever and lamp stay: they start every event)
+            var ballAsm = B.Pivot(rigRoot, "Ball Hopper", Vector3.zero);
+            B.Part(ballAsm, PrimitiveType.Cylinder, "Hopper Tube", new Vector3(0f, 0.43f, 0f), new Vector3(0.056f, 0.04f, 0.056f), dark, default, false);
+            var flap = B.Pivot(ballAsm, "Hopper Flap", new Vector3(-0.03f, 0.388f, 0f));
             B.Part(flap, PrimitiveType.Cube, "Leaf", new Vector3(0.03f, 0f, 0f), new Vector3(0.06f, 0.004f, 0.06f), steel, default, false);
-            var ball = B.Part(rigRoot, PrimitiveType.Sphere, "Ball", new Vector3(0f, 0.41f, 0f), Vector3.one * 0.04f, ballM, default, false).transform;
+            var ball = B.Part(ballAsm, PrimitiveType.Sphere, "Ball", new Vector3(0f, 0.41f, 0f), Vector3.one * 0.04f, ballM, default, false).transform;
 
             // automatic release: a lever on a small motor box, and a lamp on the post (lit in external trials)
             B.Part(rigRoot, PrimitiveType.Cube, "Release Motor", new Vector3(-0.1f, 0.47f, 0.035f), new Vector3(0.04f, 0.03f, 0.03f), dark, default, false);
@@ -153,6 +155,29 @@ namespace HapticLens.EditorTools
             var latch = B.Pivot(pendAsm, "Latch", new Vector3(0f, 0.215f, -0.28f));
             B.Part(latch, PrimitiveType.Cube, "Hook", new Vector3(0f, 0f, 0.015f), new Vector3(0.01f, 0.008f, 0.03f), dark, default, false);
             pendAsm.gameObject.SetActive(false);
+
+            // motor-driven hammer (repeated impact): a cam motor on a post lifts the arm and lets the head drop onto the
+            // centre of the plate; the head rests on the plate between events
+            var hammerAsm = B.Pivot(rigRoot, "Hammer Assembly", Vector3.zero);
+            B.Part(hammerAsm, PrimitiveType.Cube, "Hammer Post", new Vector3(0f, 0.065f, 0.135f), new Vector3(0.022f, 0.09f, 0.022f), steel, default, false);
+            B.Part(hammerAsm, PrimitiveType.Cube, "Cam Motor", new Vector3(0f, 0.11f, 0.152f), new Vector3(0.045f, 0.045f, 0.03f), dark, default, false);
+            var hammer = B.Pivot(hammerAsm, "Hammer", new Vector3(0f, 0.11f, 0.135f));
+            B.Part(hammer, PrimitiveType.Cube, "Arm", new Vector3(0f, 0f, -0.0675f), new Vector3(0.012f, 0.012f, 0.135f), steel, default, false);
+            B.Part(hammer, PrimitiveType.Cube, "Head", new Vector3(0f, -0.039f, -0.135f), new Vector3(0.035f, 0.07f, 0.035f),
+                M(p, "Hammer Head", new Color(0.6f, 0.22f, 0.16f), "checker", 2, 3), default, false);
+            hammerAsm.gameObject.SetActive(false);
+
+            // machine on the plate (continuous vibration): a box with an eccentric rotor on top
+            var machAsm = B.Pivot(rigRoot, "Machine Assembly", Vector3.zero);
+            var machine = B.Pivot(machAsm, "Machine", new Vector3(0f, 0.036f, 0f));
+            B.Part(machine, PrimitiveType.Cube, "Feet", new Vector3(0f, 0.003f, 0f), new Vector3(0.1f, 0.006f, 0.08f), rubber, default, false);
+            B.Part(machine, PrimitiveType.Cube, "Body", new Vector3(0f, 0.025f, 0f), new Vector3(0.09f, 0.05f, 0.07f),
+                M(p, "Machine Body", new Color(0.9f, 0.55f, 0.12f), "checker", 3, 2), default, false);
+            B.Part(machine, PrimitiveType.Cylinder, "Shaft", new Vector3(0f, 0.056f, 0f), new Vector3(0.012f, 0.006f, 0.012f), dark, default, false);
+            var rotor = B.Pivot(machine, "Rotor", new Vector3(0f, 0.062f, 0f));
+            B.Part(rotor, PrimitiveType.Cylinder, "Disc", Vector3.zero, new Vector3(0.055f, 0.004f, 0.055f), M(p, "Rotor Disc", new Color(0.75f, 0.76f, 0.78f), "checker", 4, 4), default, false);
+            B.Part(rotor, PrimitiveType.Cube, "Weight", new Vector3(0.018f, 0.008f, 0f), new Vector3(0.016f, 0.012f, 0.012f), M(p, "Rotor Weight", new Color(0.85f, 0.15f, 0.1f), "plain"), default, false);
+            machAsm.gameObject.SetActive(false);
 
             var rigLight = new GameObject("Rig Light").AddComponent<Light>();
             rigLight.transform.SetParent(rigRoot, false);
@@ -251,6 +276,12 @@ namespace HapticLens.EditorTools
             rig.latch = latch;
             rig.autoArm = arm;
             rig.autoLamp = autoLamp;
+            rig.ballAssembly = ballAsm.gameObject;
+            rig.hammerAssembly = hammerAsm.gameObject;
+            rig.hammer = hammer;
+            rig.machineAssembly = machAsm.gameObject;
+            rig.machine = machine;
+            rig.machineRotor = rotor;
             rig.frontMount = mounts[0];
             rig.rearMount = mounts[1];
             rig.frontBridge = bridges[0];
@@ -299,6 +330,7 @@ namespace HapticLens.EditorTools
             exp.haptics = haptics;
             exp.colorMaterial = LampMat("Panel Color", Color.white);
             exp.mode = EventStudyExperiment.Mode.Pilot3;
+            exp.baselineSec = 0.83f; // the cue lamp lights soon after the start (was 2.5 s)
 
             // desktop only (off with a headset): looking at the fixation target
             var viewer = sys.AddComponent<ScriptedViewer>();

@@ -1,0 +1,344 @@
+{
+  "session": {
+    "folder": "P01_20261226_165432",
+    "participant": 1,
+    "mode": "Pilot",
+    "started": "2026-12-26 16:54:32",
+    "main_trials": 48,
+    "practice_trials": 2,
+    "status_done": 50,
+    "design": "Disconnected, Ball; Causation (blocked) x Visibility x Device x EnvHaptics; 3 rounds",
+    "analysis": "64x64, 72 Hz every frame, SecondDifference kernel, immediate readback, combine Sum, gain 1",
+    "sound": "none"
+  },
+  "realism_by_device_env": {
+    "Idle_Off": {
+      "mean": 14.2,
+      "sd": 12.4,
+      "n": 12
+    },
+    "Idle_On": {
+      "mean": 65.8,
+      "sd": 18.8,
+      "n": 12
+    },
+    "Operating_Off": {
+      "mean": 77.1,
+      "sd": 12.5,
+      "n": 12
+    },
+    "Operating_On": {
+      "mean": 78.8,
+      "sd": 11.5,
+      "n": 12
+    }
+  },
+  "dR_by_context": [
+    {
+      "causation": "External",
+      "visibility": "InView",
+      "device": "Idle",
+      "realism_off": 23.3,
+      "realism_on": 66.7,
+      "dR_mean": 43.3,
+      "dR_sd": 23.1,
+      "dR_by_round": [
+        30,
+        30,
+        70
+      ],
+      "n_pos": 3,
+      "n_neg": 0,
+      "direction": "consistent +"
+    },
+    {
+      "causation": "External",
+      "visibility": "InView",
+      "device": "Operating",
+      "realism_off": 73.3,
+      "realism_on": 68.3,
+      "dR_mean": -5.0,
+      "dR_sd": 10.0,
+      "dR_by_round": [
+        -5,
+        -15,
+        5
+      ],
+      "n_pos": 1,
+      "n_neg": 2,
+      "direction": "mixed"
+    },
+    {
+      "causation": "External",
+      "visibility": "OutOfView",
+      "device": "Idle",
+      "realism_off": 10.0,
+      "realism_on": 58.3,
+      "dR_mean": 48.3,
+      "dR_sd": 25.7,
+      "dR_by_round": [
+        20,
+        55,
+        70
+      ],
+      "n_pos": 3,
+      "n_neg": 0,
+      "direction": "consistent +"
+    },
+    {
+      "causation": "External",
+      "visibility": "OutOfView",
+      "device": "Operating",
+      "realism_off": 81.7,
+      "realism_on": 78.3,
+      "dR_mean": -3.3,
+      "dR_sd": 7.6,
+      "dR_by_round": [
+        -5,
+        5,
+        -10
+      ],
+      "n_pos": 1,
+      "n_neg": 2,
+      "direction": "mixed"
+    },
+    {
+      "causation": "Self",
+      "visibility": "InView",
+      "device": "Idle",
+      "realism_off": 16.7,
+      "realism_on": 76.7,
+      "dR_mean": 60.0,
+      "dR_sd": 13.2,
+      "dR_by_round": [
+        45,
+        70,
+        65
+      ],
+      "n_pos": 3,
+      "n_neg": 0,
+      "direction": "consistent +"
+    },
+    {
+      "causation": "Self",
+      "visibility": "InView",
+      "device": "Operating",
+      "realism_off": 86.7,
+      "realism_on": 91.7,
+      "dR_mean": 5.0,
+      "dR_sd": 15.0,
+      "dR_by_round": [
+        -10,
+        20,
+        5
+      ],
+      "n_pos": 2,
+      "n_neg": 1,
+      "direction": "mixed"
+    },
+    {
+      "causation": "Self",
+      "visibility": "OutOfView",
+      "device": "Idle",
+      "realism_off": 6.7,
+      "realism_on": 61.7,
+      "dR_mean": 55.0,
+      "dR_sd": 21.8,
+      "dR_by_round": [
+        30,
+        70,
+        65
+      ],
+      "n_pos": 3,
+      "n_neg": 0,
+      "direction": "consistent +"
+    },
+    {
+      "causation": "Self",
+      "visibility": "OutOfView",
+      "device": "Operating",
+      "realism_off": 66.7,
+      "realism_on": 76.7,
+      "dR_mean": 10.0,
+      "dR_sd": 27.8,
+      "dR_by_round": [
+        -20,
+        35,
+        15
+      ],
+      "n_pos": 2,
+      "n_neg": 1,
+      "direction": "mixed"
+    }
+  ],
+  "dR_by_factor": {
+    "causation": {
+      "External": {
+        "dR_mean": 20.8,
+        "dR_sd": 30.5,
+        "share_pos": 0.67,
+        "n": 12
+      },
+      "Self": {
+        "dR_mean": 32.5,
+        "dR_sd": 31.4,
+        "share_pos": 0.83,
+        "n": 12
+      }
+    },
+    "visibility": {
+      "InView": {
+        "dR_mean": 25.8,
+        "dR_sd": 31.1,
+        "share_pos": 0.75,
+        "n": 12
+      },
+      "OutOfView": {
+        "dR_mean": 27.5,
+        "dR_sd": 32.0,
+        "share_pos": 0.75,
+        "n": 12
+      }
+    },
+    "device": {
+      "Idle": {
+        "dR_mean": 51.7,
+        "dR_sd": 19.5,
+        "share_pos": 1.0,
+        "n": 12
+      },
+      "Operating": {
+        "dR_mean": 1.7,
+        "dR_sd": 15.9,
+        "share_pos": 0.5,
+        "n": 12
+      }
+    }
+  },
+  "anova_within_participant": {
+    "note": "OLS on 48 trials of one participant; descriptive only",
+    "effects": {
+      "env_haptics": {
+        "F": 44.4,
+        "p": 0.0
+      },
+      "device": {
+        "F": 89.77,
+        "p": 0.0
+      },
+      "causation": {
+        "F": 0.53,
+        "p": 0.4714
+      },
+      "visibility": {
+        "F": 3.91,
+        "p": 0.0566
+      },
+      "env_haptics:device": {
+        "F": 39.02,
+        "p": 0.0
+      },
+      "env_haptics:causation": {
+        "F": 2.12,
+        "p": 0.1547
+      },
+      "device:causation": {
+        "F": 0.27,
+        "p": 0.6062
+      },
+      "env_haptics:visibility": {
+        "F": 0.04,
+        "p": 0.8364
+      },
+      "device:visibility": {
+        "F": 0.88,
+        "p": 0.3558
+      },
+      "causation:visibility": {
+        "F": 3.13,
+        "p": 0.0863
+      },
+      "env_haptics:device:causation": {
+        "F": 0.0,
+        "p": 1.0
+      },
+      "env_haptics:device:visibility": {
+        "F": 0.04,
+        "p": 0.8364
+      },
+      "env_haptics:causation:visibility": {
+        "F": 0.04,
+        "p": 0.8364
+      },
+      "device:causation:visibility": {
+        "F": 2.44,
+        "p": 0.1282
+      },
+      "env_haptics:device:causation:visibility": {
+        "F": 0.17,
+        "p": 0.6799
+      }
+    }
+  },
+  "realism_by_round": {
+    "1": {
+      "Idle_Off": 22.5,
+      "Idle_On": 53.8,
+      "Operating_Off": 86.2,
+      "Operating_On": 76.2
+    },
+    "2": {
+      "Idle_Off": 7.5,
+      "Idle_On": 63.8,
+      "Operating_Off": 67.5,
+      "Operating_On": 78.8
+    },
+    "3": {
+      "Idle_Off": 12.5,
+      "Idle_On": 80.0,
+      "Operating_Off": 77.5,
+      "Operating_On": 81.2
+    }
+  },
+  "anchoring": {
+    "init_vs_realism_r": -0.097,
+    "p": 0.513
+  },
+  "gaze": {
+    "gaze_ok": 48,
+    "trials": 48,
+    "saw_plate_out_of_view": 0
+  },
+  "haptic_signal": {
+    "impact_onset_ms": 9.2,
+    "impact_peak_ms": 23.1,
+    "impact_duration_ms_amp_above_0_1": 208.0,
+    "impact_env_amp_peak": 0.284,
+    "motor_amp_mean": 0.175,
+    "motor_amp_p95": 0.54,
+    "output_max_after_impact": {
+      "Idle_Off": 0.0,
+      "Idle_On": 0.285,
+      "Operating_Off": 0.541,
+      "Operating_On": 0.707
+    },
+    "readback_latency_ms": 0.77,
+    "analysis_fps": 71.9
+  },
+  "interpretation": {
+    "main": "공구가 꺼져 있을 때 충돌 진동은 현실감을 크게 올렸고(+52, 12/12 증가), 공구가 켜져 있을 때는 차이가 거의 없었다(+2, 6/12).",
+    "masking": "충돌 진동 최고 진폭(약 0.28)이 모터 진동 상위 5%(약 0.53)보다 낮아 모터 진동에 묻혔을 가능성이 크다. 작업 중 환경 진동이 불필요하다는 결론 전에 진폭 부족을 배제해야 한다.",
+    "causation": "Self의 ΔR이 External보다 약 12점 컸다(가설 방향). 참가자 1명, 3회 반복이라 결론을 내릴 수 없다(p=0.16).",
+    "visibility": "보이는지 여부는 ΔR에 영향이 없었다.",
+    "question_validity": "분리된 철판의 충격은 실제로 손에 전해지지 않는데 진동이 없는 조건이 가장 낮았다. 참가자가 질문을 피드백 유무로 받아들였을 수 있다.",
+    "learning": "공구 꺼짐 + 충돌 진동 On 점수가 라운드마다 54, 64, 80으로 올랐다.",
+    "anchoring": "막대 시작값은 점수에 영향이 없었다.",
+    "caveat": "참가자 1명. 가설을 아는 사람이 직접 했다면 기술 점검 수준으로만 해석한다."
+  },
+  "next_steps": [
+    "충돌 진동 진폭을 모터 진동 최고값 이상으로 올리고 다시 파일럿",
+    "파일럿에 충돌 진동 탐지 문항 추가",
+    "realism 질문 안내 다듬기",
+    "헤드셋 90 또는 120 Hz로 실행"
+  ]
+}

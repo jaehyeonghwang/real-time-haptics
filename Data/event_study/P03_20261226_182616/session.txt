@@ -1,0 +1,15 @@
+﻿mode=Pilot3
+participant=3
+group=3
+design=pilot 3: Disconnected, no sound; causal context blocked (S Self: the participant presses the button, yellow lamp; E External: blue lamp on the button, the arm presses the lever, no press asked; U Unknown: no button, no lamp, no arm); block order USE; inside each block of 36: Visibility x Device x Event-Haptic (ImpactHaptic, ImpactOnly, NoImpact) x Stimulus (Ball single impact, Hammer 5 strikes every 0.28 s, Machine 12 Hz for 1.6 s) ordered by the rules; 1 repetition, 108 trials; NoImpact: nothing happens, impact_s = the planned onset; Q1 realism then Q2 detection of a vibration from the plate side; event vibration also to the left controller
+started=2026-12-26 18:26:16
+first_trial=1
+practice=True diagnostic=True detection=True
+baseline_sec=2.5 post_sec=2.5 auto_delay_sec=1-1.8
+gain=1 combine=Sum
+analysis=64x64 72.1347 Hz (every frame), kernel SecondDifference, filter delay 8.3333 ms, readback immediate; envelope floor 0.1
+vibration=phase-based: hand view (the power tool in the right hand, layer 30) and environment view (impact rig, layer 29); out = clamp01(g (gate_hand amp_hand + gate_env amp_env)) to the right controller; left controller: clamp01(g gate_env amp_env) (impact only)
+sound=none
+item_realism=방금 상황에서 손에 느껴진 감각은 현실에서 같은 상황을 경험할 때와 얼마나 비슷했습니까? [0 전혀 비슷하지 않음 .. 100 매우 비슷함]
+item_impact_detected=공구 진동 말고, 철판 쪽 장치에서 온 진동을 손에서 느꼈습니까? [예 | 아니오]
+item_detected=충격이 일어난 순간 손에서 진동을 느꼈습니까? [느꼈다 | 느끼지 못했다]

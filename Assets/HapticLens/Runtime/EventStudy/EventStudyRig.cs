@@ -52,6 +52,26 @@ namespace HapticLens
         public Renderer autoLamp;
         [Range(0, 31)] public int eventLayer = 29;
 
+        [Header("Pilot 3 stimuli: ball (single impact), hammer (repeated impact), machine (continuous vibration)")]
+        [Tooltip("Hopper tube, flap and ball: shown in ball (and pendulum) trials.")]
+        public GameObject ballAssembly;
+        public GameObject hammerAssembly, machineAssembly;
+        [Tooltip("The hammer's pivot: the head rests on the plate, +x rotation lifts it.")]
+        public Transform hammer;
+        public float hammerLiftDeg = 35f;
+        [Tooltip("Time between strikes, seconds (the first strike one period after the start).")]
+        public float hammerPeriod = 0.28f;
+        public int hammerStrikes = 5;
+        [Tooltip("Plate ringing amplitude, metres, per hammer strike.")]
+        public float hammerRing = 0.005f;
+        [Tooltip("The machine standing on the plate, and its eccentric rotor (spins about its local y).")]
+        public Transform machine, machineRotor;
+        [Tooltip("Rotor speed = vibration frequency, Hz.")]
+        public float machineHz = 12f;
+        public float machineSec = 1.6f, machineSpinUp = 0.15f;
+        [Tooltip("Vibration amplitude, metres: the plate (vertical) and the machine body (circular, horizontal).")]
+        public float machinePlate = 0.0025f, machineShake = 0.0015f;
+
         [Header("Placement")]
         public Transform frontMount, rearMount;
         public GameObject frontBridge, rearBridge, frontStand, rearStand;
@@ -157,13 +177,19 @@ namespace HapticLens
         readonly List<Impact> _impacts = new List<Impact>();
         Vector3 _ballStart, _plateRest, _housingRest, _capRest;
         double _pressedAt = -1;
-        Quaternion _plateRot, _housingRot, _flapRot, _latchRot, _pendulumRot, _armRot;
+        Quaternion _plateRot, _housingRot, _flapRot, _latchRot, _pendulumRot, _armRot, _hammerRot, _machineRot;
+        Vector3 _machineRest;
+        Color _cueColor = CueColor;
         TextMesh _status;
         MaterialPropertyBlock _mpb; // created on first use: Unity objects cannot be made in a field initializer
         double _autoAt = -1, _motorTime;
         bool _motorOn, _cueOn;
         double _blinkUntil = -1;
-        float FirstImpactDelay => Trial.stimulus == EventStimulus.Ball ? BallFallSec : pendulumSwingSec;
+        float FirstImpactDelay => Trial.stimulus == EventStimulus.Ball ? BallFallSec
+            : Trial.stimulus == EventStimulus.Hammer ? hammerPeriod
+            : Trial.stimulus == EventStimulus.Machine ? MachineOnset : pendulumSwingSec;
+        /// <summary>The machine's vibration counts as begun this long after the start (the "impact" of a machine trial).</summary>
+        const float MachineOnset = 0.05f;
         float BallFallSec => Mathf.Sqrt(2f * Mathf.Max(0.01f, _ballStart.y - ballRestY) / 9.81f);
 
         static readonly Color LampOff = new Color(0.15f, 0.15f, 0.16f);
@@ -182,6 +208,8 @@ namespace HapticLens
             if (latch != null) _latchRot = latch.localRotation;
             _pendulumRot = pendulum.localRotation;
             if (autoArm != null) _armRot = autoArm.localRotation;
+            if (hammer != null) _hammerRot = hammer.localRotation;
+            if (machine != null) { _machineRest = machine.localPosition; _machineRot = machine.localRotation; }
             if (buttonCap != null) _capRest = buttonCap.localPosition;
 
             if (statusAnchor != null)
@@ -239,7 +267,7 @@ namespace HapticLens
 
         void PlayImpact(float strength)
         {
-            if (!SoundOn || impactAudio == null || impactAudio.clip == null) return;
+            if (!SoundOn || strength <= 0f || impactAudio == null || impactAudio.clip == null) return;
             impactAudio.pitch = 1f + 0.03f * (strength - 0.5f);
             impactAudio.PlayOneShot(impactAudio.clip, impactVolume * Mathf.Sqrt(Mathf.Clamp01(strength))); // bounces stay audible
         }
@@ -265,13 +293,19 @@ namespace HapticLens
             if (rearStand != null) rearStand.SetActive(!front && !connected);
             bool self = t.causation == EventCausation.Self, external = t.causation == EventCausation.External;
             SetLamp(autoLamp, external ? AutoColor : LampOff);
+            if (ballAssembly != null) ballAssembly.SetActive(t.stimulus == EventStimulus.Ball || t.stimulus == EventStimulus.Pendulum);
+            if (hammerAssembly != null) hammerAssembly.SetActive(t.stimulus == EventStimulus.Hammer);
+            if (machineAssembly != null) machineAssembly.SetActive(t.stimulus == EventStimulus.Machine);
             if (_status != null)
             {
                 bool ball = t.stimulus == EventStimulus.Ball;
                 string subj = ball ? "구슬이" : "진자가", obj = ball ? "구슬을" : "진자를";
-                _status.text = self ? $"직접 떨어뜨리기\n왼손 트리거로 버튼을 누르면\n{subj} 떨어집니다."
-                    : ExternalPress ? $"자동으로 떨어짐\n장치가 {obj} 떨어뜨립니다.\n(버튼은 기록용입니다.)"
-                    : $"자동으로 떨어짐\n장치가 레버를 눌러 {obj} 떨어뜨립니다.\n버튼은 누르지 않아도 됩니다.";
+                // pilot 3 (no press in External): one wording for the three stimuli of a block
+                _status.text = !ExternalPress
+                    ? self ? "직접 작동\n노란 불이 켜지면 왼손 트리거로\n버튼을 눌러 장치를 작동시키세요."
+                           : "자동 작동\n파란 불이 켜지면 곧 장치가\n레버를 눌러 스스로 작동합니다.\n버튼은 누르지 않아도 됩니다."
+                    : self ? $"직접 떨어뜨리기\n왼손 트리거로 버튼을 누르면\n{subj} 떨어집니다."
+                    : $"자동으로 떨어짐\n장치가 {obj} 떨어뜨립니다.\n(버튼은 기록용입니다.)";
                 _status.color = self ? SelfColor : AutoColor;
                 _status.gameObject.SetActive(!t.triggerHidden);
             }
@@ -296,6 +330,8 @@ namespace HapticLens
             if (hopperFlap != null) hopperFlap.localRotation = _flapRot;
             if (latch != null) latch.localRotation = _latchRot;
             pendulum.localRotation = _pendulumRot * Quaternion.Euler(pendulumRaisedDeg, 0f, 0f);
+            if (hammer != null) hammer.localRotation = _hammerRot;
+            if (machine != null) machine.SetLocalPositionAndRotation(_machineRest, _machineRot);
             if (autoArm != null) autoArm.localRotation = _armRot * Quaternion.Euler(autoArmParkedDeg, 0f, 0f);
         }
 
@@ -319,13 +355,16 @@ namespace HapticLens
         /// <summary>Self: the trigger was not pulled: the lit cue lamp blinks for a second.</summary>
         public void Remind() => _blinkUntil = Time.timeAsDouble + 1.0;
 
-        public void Cue(bool on)
+        /// <summary>The cue lamp: yellow = press now; <paramref name="auto"/> = blue, the device is about to act by itself
+        /// (pilot 3 External: nothing to press).</summary>
+        public void Cue(bool on, bool auto = false)
         {
             _blinkUntil = -1;
             _cueOn = on;
+            _cueColor = auto ? AutoColor : CueColor;
             SetLamp(cueLamp, LampOff);
             SetLamp(markerCueLamp, LampOff);
-            SetLamp(ActiveCue, on ? CueColor : LampOff);
+            SetLamp(ActiveCue, on ? _cueColor : LampOff);
         }
 
         /// <summary>External: the dispenser arm presses the lever and releases at <paramref name="at"/> (Time.timeAsDouble).</summary>
@@ -366,6 +405,14 @@ namespace HapticLens
                     t += 2f * v / 9.81f;
                 }
             }
+            else if (Trial.stimulus == EventStimulus.Hammer)
+            {
+                for (int k = 1; k <= hammerStrikes; k++) _impacts.Add(new Impact { at = k * hammerPeriod, strength = 1f });
+            }
+            else if (Trial.stimulus == EventStimulus.Machine)
+            {
+                _impacts.Add(new Impact { at = MachineOnset, strength = 0f }); // marks the onset; the plate moves with the machine
+            }
             else
             {
                 _impacts.Add(new Impact { at = pendulumSwingSec, strength = 1f });
@@ -402,7 +449,7 @@ namespace HapticLens
             if (_cueOn && _blinkUntil > 0)
             {
                 bool lit = now >= _blinkUntil || (int)((_blinkUntil - now) * 8.0) % 2 == 0;
-                SetLamp(ActiveCue, lit ? CueColor : LampOff);
+                SetLamp(ActiveCue, lit ? _cueColor : LampOff);
                 if (now >= _blinkUntil) _blinkUntil = -1;
             }
         }
@@ -417,7 +464,11 @@ namespace HapticLens
                 if (hopperFlap != null) hopperFlap.localRotation = _flapRot * Quaternion.Euler(0f, 0f, -75f * Mathf.Clamp01(s / 0.08f));
                 ball.localPosition = new Vector3(_ballStart.x, BallHeight(s), _ballStart.z);
             }
-            else
+            else if (Trial.stimulus == EventStimulus.Hammer)
+            {
+                if (hammer != null) hammer.localRotation = _hammerRot * Quaternion.Euler(HammerAngle(s), 0f, 0f);
+            }
+            else if (Trial.stimulus == EventStimulus.Pendulum)
             {
                 if (latch != null) latch.localRotation = _latchRot * Quaternion.Euler(0f, 0f, 60f * Mathf.Clamp01(s / 0.06f));
                 pendulum.localRotation = _pendulumRot * Quaternion.Euler(PendulumAngle(s), 0f, 0f);
@@ -435,7 +486,7 @@ namespace HapticLens
             }
 
             // plate ringing: the impacts' damped oscillations add up
-            float amp = Trial.stimulus == EventStimulus.Ball ? ballRing : pendulumRing;
+            float amp = Trial.stimulus == EventStimulus.Ball ? ballRing : Trial.stimulus == EventStimulus.Hammer ? hammerRing : pendulumRing;
             float y = 0f, rx = 0f;
             foreach (var im in _impacts)
             {
@@ -445,8 +496,40 @@ namespace HapticLens
                 y += -amp * e * Mathf.Sin(2f * Mathf.PI * plateRingHz * d);
                 rx += 2.5f * e * Mathf.Sin(2f * Mathf.PI * plateRingHz * 1.37f * d + 0.6f);
             }
+            if (Trial.stimulus == EventStimulus.Machine)
+            {
+                // eccentric rotor: the body circles in the horizontal plane, the plate under it moves up and down
+                float e = MachineEnvelope(s), ph = 2f * Mathf.PI * machineHz * s;
+                y += machinePlate * e * Mathf.Sin(ph);
+                rx += 1.2f * e * Mathf.Sin(ph + 1.1f);
+                if (machine != null)
+                    machine.SetLocalPositionAndRotation(
+                        _machineRest + new Vector3(machineShake * e * Mathf.Cos(ph), y, machineShake * e * Mathf.Sin(ph)),
+                        _machineRot * Quaternion.Euler(0.8f * e * Mathf.Sin(ph), 0f, 0.8f * e * Mathf.Cos(ph)));
+                if (machineRotor != null) machineRotor.Rotate(Vector3.up, 360f * machineHz * e * Time.deltaTime, Space.Self);
+            }
             plate.localPosition = _plateRest + new Vector3(0f, y, 0f);
             plate.localRotation = _plateRot * Quaternion.Euler(rx, 0f, 0.6f * rx);
+        }
+
+        /// <summary>Hammer lift (degrees, 0 = head on the plate) s seconds after the start: each period it rises smoothly,
+        /// then falls (accelerating) and strikes at the end of the period; after the last strike it rests.</summary>
+        float HammerAngle(float s)
+        {
+            float T = Mathf.Max(0.05f, hammerPeriod);
+            int k = Mathf.FloorToInt(s / T);
+            if (s < 0f || k >= hammerStrikes) return 0f;
+            float u = s / T - k;
+            if (u < 0.55f) return hammerLiftDeg * Mathf.SmoothStep(0f, 1f, u / 0.55f);
+            float f = (u - 0.55f) / 0.45f;
+            return hammerLiftDeg * (1f - f * f);
+        }
+
+        /// <summary>Machine vibration envelope: spins up, runs, runs down over the last 0.25 s.</summary>
+        float MachineEnvelope(float s)
+        {
+            if (s < 0f || s > machineSec) return 0f;
+            return Mathf.Clamp01(s / Mathf.Max(0.01f, machineSpinUp)) * Mathf.Clamp01((machineSec - s) / 0.25f);
         }
 
         /// <summary>Ball height (local y in the rig) s seconds after the release: free fall, then bounces with the

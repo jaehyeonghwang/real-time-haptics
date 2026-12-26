@@ -24,10 +24,12 @@ namespace HapticLens
             public TutScene scene;
             public bool needsDrop;  // the right trigger works only after the participant dropped a ball once
             public bool ratingDemo; // the rating screen as it appears after a trial
+            public EventStimulus stim; // the event shown in the scene
+            public bool cycle;      // pilot 3: ball, hammer and machine in turn, one per event
         }
 
         List<TutStep> _tut;
-        int _tutStep, _tutDrops;
+        int _tutStep, _tutDrops, _tutStim;
         double _tutNext, _tutCueAt;
         bool _tutRightWas = true;
         TextMesh _pointer;
@@ -40,6 +42,7 @@ namespace HapticLens
 
         List<TutStep> TutorialSteps()
         {
+            if (mode == Mode.Pilot3) return Pilot3Steps();
             var steps = AllSteps();
             if (mode == Mode.Pilot2)
             {
@@ -58,18 +61,6 @@ namespace HapticLens
                 int at = steps.FindIndex(x => x.scene == TutScene.SelfFront) + 1;
                 steps.Insert(at, new TutStep { title = "버튼이 없는 블록", scene = TutScene.SelfHidden, target = () => rig.markerCueLamp != null ? rig.markerCueLamp.transform : rig.fixation, needsDrop = true,
                                                body = "어떤 블록에서는 왼쪽 버튼이 보이지 않습니다.\n그때는 앞쪽 빨간 표시 옆에 노란 불이 켜집니다.\n불이 켜지면 왼손 트리거를 당겨 보세요." });
-            }
-            else if (mode == Mode.Pilot3)
-            {
-                var r = steps.Find(x => x.title == "평가");
-                r.body = "시행이 끝날 때마다 두 가지를 묻습니다.\n1. 손에 느껴진 감각이 현실과 얼마나 비슷했는지 (0~100)\n2. 손에서 순간적인 충격 진동을 느꼈는지 (예 / 아니오)\n진동이 없는 편이 더 현실적이었다면 1번에 높은 점수를 주어도 됩니다.";
-                var a = steps.Find(x => x.title == "자동으로 떨어지는 시행");
-                a.body = "장치 위의 파란 불이 켜진 블록에서는\n장치가 레버를 눌러 구슬을 떨어뜨립니다.\n이때는 버튼을 누르지 않아도 됩니다.";
-                int at = steps.FindIndex(x => x.scene == TutScene.AutoRear);
-                steps.Insert(at, new TutStep { title = "원인을 알 수 없는 블록", scene = TutScene.Unknown, target = () => rig.plate,
-                                               body = "어떤 블록에서는 버튼도 파란 불도 없습니다.\n구슬이 언제, 왜 떨어지는지 알 수 없습니다.\n그냥 지켜보세요." });
-                var ready = steps.Find(x => x.title == "준비 완료");
-                ready.body = "가끔은 아무것도 떨어지지 않는 시행도 있습니다.\n그런 때에도 느낀 그대로 답해 주세요.\n\n이제 시행을 시작합니다.\n잘 모르겠으면 실험자에게 물어보세요.";
             }
             return steps;
         }
@@ -92,6 +83,38 @@ namespace HapticLens
             new TutStep { title = "준비 완료", body = "이제 시행을 시작합니다.\n잘 모르겠으면 실험자에게 물어보세요." },
         };
 
+        /// <summary>Pilot 3: the three events one by one, then the three causal contexts (the event changes each time).</summary>
+        List<TutStep> Pilot3Steps()
+        {
+            var all = AllSteps();
+            var rear = all.Find(x => x.scene == TutScene.AutoRear);
+            rear.cycle = true;
+            rear.body = "어떤 시행에서는 장치가 등 뒤에 놓입니다.\n돌아보지 말고 앞의 빨간 표시를 계속 보세요.\n그때는 손의 진동으로만 느낄 수 있습니다.";
+            return new List<TutStep>
+            {
+                all.Find(x => x.title == "실험 방법 안내"),
+                all.Find(x => x.scene == TutScene.Motor),
+                new TutStep { title = "앞쪽: 구슬", scene = TutScene.AutoFront, stim = EventStimulus.Ball, target = () => rig.plate,
+                              body = "앞쪽 철판에서는 세 가지 중 하나가 일어납니다.\n첫째, 구슬이 떨어져 철판에 한 번 부딪힙니다.\n몇 번 지켜보세요." },
+                new TutStep { title = "앞쪽: 망치", scene = TutScene.AutoFront, stim = EventStimulus.Hammer, target = () => rig.plate,
+                              body = "둘째, 망치가 철판을 여러 번 두드립니다." },
+                new TutStep { title = "앞쪽: 기계", scene = TutScene.AutoFront, stim = EventStimulus.Machine, target = () => rig.machine != null ? rig.machine : rig.plate,
+                              body = "셋째, 철판 위의 기계가 잠시 돌아가며 떨립니다." },
+                new TutStep { title = "직접 작동", scene = TutScene.SelfFront, cycle = true, target = () => rig.buttonCap, needsDrop = true,
+                              body = "버튼의 노란 불이 켜지면\n왼손 트리거를 당겨 버튼을 누르세요.\n그러면 장치가 작동합니다. 직접 해 보세요." },
+                new TutStep { title = "자동 작동", scene = TutScene.AutoFront, cycle = true, target = () => rig.buttonCap,
+                              body = "어떤 블록에서는 버튼에 파란 불이 켜집니다.\n그러면 곧 장치가 레버를 눌러 스스로 작동합니다.\n이때는 버튼을 누르지 않아도 됩니다." },
+                new TutStep { title = "원인 모름", scene = TutScene.Unknown, cycle = true, target = () => rig.plate,
+                              body = "어떤 블록에서는 버튼도 파란 불도 없습니다.\n장치가 언제, 왜 작동하는지 알 수 없습니다.\n그냥 지켜보세요." },
+                rear,
+                new TutStep { title = "평가", body = "시행이 끝날 때마다 두 가지를 묻습니다.\n1. 손에 느껴진 감각이 현실과 얼마나 비슷했는지 (0~100)\n2. 공구 진동 말고, 철판 쪽 장치에서 온 진동을 느꼈는지 (예 / 아니오)\n진동이 없는 편이 더 현실적이었다면 1번에 높은 점수를 주어도 됩니다." },
+                all.Find(x => x.ratingDemo),
+                new TutStep { title = "준비 완료", body = "가끔은 아무 일도 일어나지 않는 시행도 있습니다.\n그런 때에도 느낀 그대로 답해 주세요.\n\n이제 시행을 시작합니다.\n잘 모르겠으면 실험자에게 물어보세요." },
+            };
+        }
+
+        EventStimulus TutStim(TutStep st) => st.cycle ? EventStudyPlan.Pilot3Stimuli[_tutStim % EventStudyPlan.Pilot3Stimuli.Length] : st.stim;
+
         void StartTutorial()
         {
             _tut = TutorialSteps();
@@ -104,11 +127,12 @@ namespace HapticLens
         {
             _tutStep = i;
             _tutDrops = 0;
+            _tutStim = 0;
             _tutCueAt = -1;
             _tutNext = Time.timeAsDouble + 1.0;
             _armedAt = Time.unscaledTime + 0.8f;
             var st = _tut[i];
-            SetTutScene(st.scene);
+            SetTutScene(st.scene, TutStim(st));
             HideWorld(st.ratingDemo);
             ShowTutPage();
         }
@@ -122,7 +146,7 @@ namespace HapticLens
             Enter(State.Intro);
         }
 
-        void SetTutScene(TutScene scene)
+        void SetTutScene(TutScene scene, EventStimulus stim = EventStimulus.Ball)
         {
             rig.StopMotor(true);
             rig.Cue(false);
@@ -137,9 +161,10 @@ namespace HapticLens
                 triggerHidden = scene == TutScene.SelfHidden || scene == TutScene.Unknown,
                 visibility = scene == TutScene.AutoRear ? EventVisibility.OutOfView : EventVisibility.InView,
                 device = scene == TutScene.Motor ? EventDeviceState.Operating : EventDeviceState.Idle,
-                environmentHaptics = scene != TutScene.Motor, stimulus = EventStimulus.Ball,
+                environmentHaptics = scene != TutScene.Motor, stimulus = stim,
                 sound = mode == Mode.Pilot2, // the tutorial lets the participant hear the impact once
             };
+            rig.ExternalPress = ExternalPress;
             rig.Configure(t);
             haptics.ResetSignals();
             haptics.gateHand = scene == TutScene.Motor ? 1f : 0f;
@@ -162,6 +187,7 @@ namespace HapticLens
                 {
                     _tutCueAt = now;
                     if (cued) rig.Cue(true);
+                    else if (!unknown && !self) rig.Cue(true, true); // pilot 3 External: blue, nothing to press
                     if (unknown) rig.ScheduleAuto(now + UnityEngine.Random.Range(0.8f, 2.6f), true, false); // no arm, no lamp
                     else if (!self) rig.ScheduleAuto(now + 1.4);
                 }
@@ -183,6 +209,7 @@ namespace HapticLens
                 if (rig.ImpactTime > 0 && now - rig.ImpactTime > 2.5)
                 {
                     if (self) { _tutDrops++; ShowTutPage(); }
+                    if (st.cycle) { _tutStim++; SetTutScene(st.scene, TutStim(st)); }
                     rig.ResetEvent();
                     haptics.ResetSignals(); // the ball jumps back up: the next frame is the new reference
                     _tutCueAt = -1;

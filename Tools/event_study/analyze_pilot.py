@@ -5,8 +5,9 @@ Pilot 1b: pilot 1 x drop button shown / hidden (blocked) x 3 rounds, Q1 realism,
 rate (Off) per device state, realism by detection, and the pattern next to an earlier session (--compare).
 Pilot 2: Causation x Visibility x Sound x EnvHaptics (tool fixed), and per trial: awareness of the event, causal
 attribution of the hand vibration, appropriateness (0-100). The context factors are the ones that vary in the data.
-Pilot 3: Causal context (Self / External / Unknown) x Visibility x Device x Event-haptic (Impact+Haptic / Impact only /
-No impact) x 3 rounds, Q1 realism, Q2 impact detection. dR = Impact+Haptic - Impact only (env_haptics On / Off); the
+Pilot 3: Causal context (Self / External / Unknown) x Visibility x Device x Event-haptic (Event+Haptic / Event only /
+No event) x Stimulus (Ball single impact / Hammer repeated impact / Machine continuous vibration), 1 repetition, Q1
+realism, Q2 detection of a vibration from the plate side (an earlier version: 3 rounds, ball only). dR = Impact+Haptic - Impact only (env_haptics On / Off); the
 No impact trials stay out of dR and give a second false alarm rate (yes with nothing falling) and realism next to the
 other two event conditions.
 
@@ -27,7 +28,7 @@ import sys
 import numpy as np
 import pandas as pd
 
-ALL_FACTORS = ["causation", "trigger", "visibility", "device", "sound"]
+ALL_FACTORS = ["causation", "trigger", "visibility", "device", "sound", "stimulus"]
 CONTEXT = ["causation", "visibility", "device"]  # set from the data in main()
 
 
@@ -169,7 +170,7 @@ def pilot3(d, out, label):
     q = d[d["impact_detected"].notna()]
     q = q.assign(yes=(q["impact_detected"] == "예").astype(float))
     rows = []
-    for f in ("device", "causation"):
+    for f in [x for x in ("device", "causation", "stimulus", "visibility") if x in q and q[x].nunique() > 1]:
         for lvl, g in q.groupby(f):
             n = {e: g[g.event_haptic == e] for e in order}
             hit, fa = n["ImpactHaptic"], n["ImpactOnly"]
@@ -243,21 +244,21 @@ def simulate3(path, seed=1):
     """A made-up pilot 3 session (108 trials). Only for checking this script."""
     rng = np.random.default_rng(seed)
     rows, n, block = [], 0, 0
-    for r in range(1, 4):
+    for r in range(1, 2):
         for cause in rng.permutation(["Self", "External", "Unknown"]):
             block += 1
-            cells = [(v, dv, e) for v in ("InView", "OutOfView") for dv in ("Idle", "Operating")
-                     for e in ("ImpactHaptic", "ImpactOnly", "NoImpact")]
+            cells = [(v, dv, e, st) for v in ("InView", "OutOfView") for dv in ("Idle", "Operating")
+                     for e in ("ImpactHaptic", "ImpactOnly", "NoImpact") for st in ("Ball", "Hammer", "Machine")]
             rng.shuffle(cells)
-            for v, dv, e in cells:
+            for v, dv, e, st in cells:
                 n += 1
                 base = 30 + (40 if dv == "Operating" else 0) - (10 if e == "NoImpact" else 0)
-                gain = (30 if dv == "Idle" else 2) + (8 if cause == "Self" else -6 if cause == "Unknown" else 0)
+                gain = (30 if dv == "Idle" else 2) + (8 if cause == "Self" else -6 if cause == "Unknown" else 0) + (5 if st == "Machine" else 0)
                 score = base + (gain if e == "ImpactHaptic" else 0) + rng.normal(0, 8)
                 p_yes = (0.95 if dv == "Idle" else 0.45) if e == "ImpactHaptic" else (0.15 if e == "ImpactOnly" else 0.08)
-                rows.append(dict(participant=0, group=1, trial=n, block=block, block_name=f"R{r}-{cause}", round=r,
+                rows.append(dict(participant=0, group=1, trial=n, block=block, block_name=cause, round=r,
                                  kind="Main", code="", connectivity="Disconnected", causation=cause, visibility=v, device=dv,
-                                 env_haptics="On" if e == "ImpactHaptic" else "Off", stimulus="Ball", sound="Off",
+                                 env_haptics="On" if e == "ImpactHaptic" else "Off", stimulus=st, sound="Off",
                                  trigger="Hidden" if cause == "Unknown" else "Shown", event_haptic=e, status="done",
                                  gaze_ok=True, realism=int(np.clip(round(score), 0, 100)),
                                  impact_detected="예" if rng.random() < p_yes else "아니오"))

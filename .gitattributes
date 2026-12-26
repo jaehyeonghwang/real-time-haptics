@@ -1,2 +1,3 @@
 # Experiment logs: keep the files byte for byte (no line-ending conversion, no text diff)
 Data/experiment/** -text -diff
+Data/event_study/** -text -diff

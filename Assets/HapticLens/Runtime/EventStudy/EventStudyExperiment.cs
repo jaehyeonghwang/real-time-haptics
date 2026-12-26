@@ -67,7 +67,7 @@ namespace HapticLens
 
         [Header("Timing (seconds)")]
         [Tooltip("From the start (hands on the handle, eyes on the gauge) to the cue: the motor settles, the signals warm up.")]
-        public float baselineSec = 2.5f;
+        public float baselineSec = 0.83f;
         public float postSec = 2.5f;
         [Tooltip("External: the dispenser releases this long after the cue (uniform, seeded by participant and trial).")]
         public Vector2 autoDelaySec = new Vector2(1.0f, 1.8f);
@@ -75,6 +75,11 @@ namespace HapticLens
         public float pressReminderSec = 5f;
         [Tooltip("Hands on the handle and eyes on the gauge this long before a trial starts by itself.")]
         public float holdToStartSec = 0.8f;
+        [Tooltip("The cue lamp (Self: yellow, External: blue; Unknown: the start of its random delay) comes exactly cueDelaySec after " +
+                 "the last answer (or the block page), whatever the hands and the head do (they are logged). Off = the old way: the " +
+                 "trial waits for the hands in place and the eyes on the marker.")]
+        public bool fixedCueTiming = true;
+        public float cueDelaySec = 5f;
 
         [Header("Questionnaire")]
         public Item[] items = DefaultItems();
@@ -278,6 +283,12 @@ namespace HapticLens
         {
             _plan = MakePlan();
             rig.ShowPendulum(mode == Mode.Study1);
+            if (mode == Mode.Pilot3)
+            {
+                // the machine gives no momentary impact: Q2 asks about any vibration from the plate side
+                var q2 = Array.Find(items, x => x.key == "impact_detected");
+                if (q2 != null) q2.question = Pilot3Q2;
+            }
             _cursor = Mathf.Max(0, _plan.FindIndex(t => t.number >= firstTrial));
             if (_plan.FindIndex(t => t.number >= firstTrial) < 0) _cursor = _plan.Count;
             string root = string.IsNullOrEmpty(folder) ? Path.Combine(Application.persistentDataPath, "HapticLensLogs", "event_study") : folder;
@@ -292,8 +303,8 @@ namespace HapticLens
             if (mode == Mode.Pilot3)
             {
                 var orders = new List<string>();
-                for (int r = 0; r < 3; r++) orders.Add(EventStudyPlan.Pilot3Order(participant, r));
-                sb.AppendLine($"design=pilot 3: Disconnected, ball, no sound; causal context blocked (S Self: the participant presses the button; E External: the arm presses the lever, blue lamp, no press asked; U Unknown: no button, no lamp, no arm); block order {string.Join(" / ", orders)}; inside each block of 12: Visibility x Device x Event-Haptic (ImpactHaptic, ImpactOnly, NoImpact) shuffled; 108 trials; NoImpact: nothing falls, impact_s = the planned time; Q1 realism then Q2 impact detection; impact vibration also to the left controller");
+                orders.Add(EventStudyPlan.Pilot3Order(participant, 0));
+                sb.AppendLine($"design=pilot 3: Disconnected, no sound; causal context blocked (S Self: the participant presses the button, yellow lamp; E External: blue lamp on the button, the arm presses the lever, no press asked; U Unknown: no button, no lamp, no arm); block order {string.Join(" / ", orders)}; inside each block of 36: Visibility x Device x Event-Haptic (ImpactHaptic, ImpactOnly, NoImpact) x Stimulus (Ball single impact, Hammer {rig.hammerStrikes} strikes every {rig.hammerPeriod.ToString(Inv)} s, Machine {rig.machineHz.ToString(Inv)} Hz for {rig.machineSec.ToString(Inv)} s) ordered by the rules; 1 repetition, 108 trials; NoImpact: nothing happens, impact_s = the planned onset; Q1 realism then Q2 detection of a vibration from the plate side; event vibration also to the left controller");
             }
             else if (mode == Mode.Pilot1b) sb.AppendLine($"design=pilot 1b: Disconnected, ball, no sound; 3 rounds x 4 blocks (Causation x drop button Shown/Hidden; Williams row (participant - 1 + round) mod 4); Visibility x Device x EnvHaptics shuffled in each block of 8 = 96 trials; button hidden: the cue lamp is next to the marker; Q1 realism then Q2 impact detection; impact vibration also to the left controller");
             else if (mode == Mode.Pilot2) sb.AppendLine($"design=pilot 2: Disconnected, ball, tool {pilot2Device}; rounds Self/External, External/Self, Self/External; Visibility x Sound x EnvHaptics shuffled in each block of 8; spatial impact sound at the plate when sound=On");
@@ -302,6 +313,7 @@ namespace HapticLens
             sb.AppendLine($"started={DateTime.Now:yyyy-MM-dd HH:mm:ss}");
             sb.AppendLine($"first_trial={firstTrial}");
             sb.AppendLine($"practice={practice} diagnostic={diagnostic} detection={detection}");
+            sb.AppendLine(fixedCueTiming ? $"cue_timing=fixed: the cue {F(cueDelaySec)} s after the last answer or block page (hands and gaze not waited for, only logged)" : $"cue_timing=waits for the hands in place and the eyes on the marker ({F(holdToStartSec)} s), then the baseline");
             sb.AppendLine($"baseline_sec={F(baselineSec)} post_sec={F(postSec)} auto_delay_sec={F(autoDelaySec.x)}-{F(autoDelaySec.y)}");
             if (haptics != null)
             {
@@ -347,7 +359,7 @@ namespace HapticLens
             _state = s;
             _armedAt = Time.unscaledTime + 0.6f;
             HideWorld(s == State.Rating || s == State.Check);
-            if (s == State.Ready) { PrepareTrial(); _rightWas = true; _hintCode = -1; } // a trigger still held does not start the trial
+            if (s == State.Ready) { PrepareTrial(); _rightWas = true; _hintCode = -1; _readyAt = Time.timeAsDouble; } // a trigger still held does not start the trial
             ShowPage();
         }
 
@@ -391,10 +403,12 @@ namespace HapticLens
         /// <summary>External trials ask for a (recorded) button press too; pilot 3 does not.</summary>
         bool ExternalPress => mode != Mode.Pilot3;
 
+        const string Pilot3Q2 = "공구 진동 말고, 철판 쪽 장치에서 온 진동을 손에서 느꼈습니까?";
+
         void UpdateTrial(bool trigger)
         {
             double now = Time.timeAsDouble, el = now - _start;
-            if (el > 0.3 && _t.MotorRuns && !_motorStarted) { rig.StartMotor(); _motorStarted = true; }
+            if (el > 0.05 && _t.MotorRuns && !_motorStarted) { rig.StartMotor(); _motorStarted = true; }
             _maxAbsYaw = Mathf.Max(_maxAbsYaw, Mathf.Abs(rig.HeadYawFromFixation));
             if (_t.visibility == EventVisibility.OutOfView && rig.Released && rig.PlateInView) _sawOutOfView = true;
             bool self = _t.causation == EventCausation.Self;
@@ -404,8 +418,8 @@ namespace HapticLens
             {
                 case Phase.Baseline:
                     if (el < baselineSec) break;
-                    // the event waits until the participant looks at the marker again
-                    if (!rig.HeadOnFixation)
+                    // the event waits until the participant looks at the marker again (not with the fixed cue timing)
+                    if (!fixedCueTiming && !rig.HeadOnFixation)
                     {
                         if (_fixWaitSince < 0) _fixWaitSince = now;
                         break;
@@ -416,6 +430,7 @@ namespace HapticLens
                     _lastBeep = now;
                     // the yellow lamp: Self always, External only when the press is asked for; Unknown never
                     if (pressCounts) rig.Cue(true);
+                    else if (_t.causation == EventCausation.External) rig.Cue(true, true); // pilot 3: blue, nothing to press
                     if (!self)
                     {
                         var rng = new System.Random(unchecked(participant * 1009 + _t.number * 31 + 7));
@@ -562,7 +577,7 @@ namespace HapticLens
             if (_state == State.Running)
             {
                 double el = Time.timeAsDouble - _start;
-                if (_phase == Phase.Baseline && el > 1.0) { _baselineSum += s.output; _baselineN++; }
+                if (_phase == Phase.Baseline && el > 0.5 * baselineSec) { _baselineSum += s.output; _baselineN++; }
                 if (ImpactRef > 0 && Time.timeAsDouble - ImpactRef <= 1.0)
                 {
                     _outPeakEvent = Mathf.Max(_outPeakEvent, s.output);
@@ -663,6 +678,13 @@ namespace HapticLens
                 case State.Ready:
                     // starts by itself when the participant holds the handle and looks at the gauge
                     // (or at once with the right trigger, when the hands cannot be placed exactly)
+                    if (fixedCueTiming)
+                    {
+                        // fixed timing: the trial starts so that the cue comes cueDelaySec after the page appeared
+                        if (Time.timeAsDouble - _readyAt >= Mathf.Max(0f, cueDelaySec - baselineSec) || DesktopInput.KeyDown(KeyCode.Return)) BeginTrial();
+                        else ShowReadyHint((rig.LeftInPlace ? 1 : 0) | (rig.RightInPlace ? 2 : 0) | (rig.HeadOnFixation ? 4 : 0));
+                        break;
+                    }
                     bool set = rig.HandsInPlace && rig.HeadOnFixation;
                     if (!set) _readySince = -1;
                     else if (_readySince < 0) _readySince = Time.timeAsDouble;
@@ -826,15 +848,16 @@ namespace HapticLens
 
         int _hintCode = -1;
         bool _rightWas = true;
+        double _readyAt;
 
         string ReadyFooter()
         {
-            if (_hintCode == 7) return "시작합니다...";
+            if (_hintCode == 7) return fixedCueTiming ? "곧 시작합니다" : "시작합니다...";
             var miss = new List<string>();
-            if ((_hintCode & 1) == 0) miss.Add("왼손을 노란 버튼 위로");
+            if ((_hintCode & 1) == 0 && !(_cursor < _plan.Count && _plan[_cursor].triggerHidden)) miss.Add("왼손을 노란 버튼 위로");
             if ((_hintCode & 2) == 0) miss.Add("오른손 공구를 받침 위로");
             if ((_hintCode & 4) == 0) miss.Add("앞쪽 빨간 표시를 보세요");
-            return string.Join("   ", miss) + "\n(오른손 트리거: 바로 시작)";
+            return string.Join("   ", miss) + (fixedCueTiming ? "" : "\n(오른손 트리거: 바로 시작)");
         }
 
         void ShowPage()
@@ -857,16 +880,19 @@ namespace HapticLens
                     foreach (var x in _plan) if (x.block == t.block) { total++; if (x.number < t.number) n++; }
                     string where = t.visibility == EventVisibility.InView ? "철판: 앞쪽" : "철판: 등 뒤쪽 (돌아보지 마세요)";
                     string lamp = t.triggerHidden ? "빨간 표시 옆의 노란 불" : "버튼의 노란 불";
-                    string who = t.causation == EventCausation.Self
+                    string who = mode == Mode.Pilot3
+                        ? t.causation == EventCausation.Self ? "버튼의 노란 불이 켜지면 왼손 트리거를 당겨 장치를 작동시키세요."
+                        : t.causation == EventCausation.External ? "버튼에 파란 불이 켜지면 곧 장치가 레버를 눌러 스스로 작동합니다.\n버튼은 누르지 않아도 됩니다."
+                        : "버튼도 자동 장치도 없습니다.\n언제 무슨 일이 일어날지 알 수 없습니다. 그냥 기다려 주세요."
+                        : t.causation == EventCausation.Self
                         ? $"{lamp}이 켜지면 왼손 트리거를 당겨 구슬을 떨어뜨리세요."
                         : t.causation == EventCausation.Unknown
                         ? "버튼도 자동 장치도 없습니다.\n구슬이 언제 떨어질지 알 수 없습니다. 그냥 기다려 주세요."
                         : ExternalPress
                         ? $"{lamp}이 켜지면 왼손 트리거를 당겨 주세요(기록용).\n구슬은 장치가 떨어뜨립니다."
                         : "파란 불이 켜진 자동 장치가 레버를 눌러 구슬을 떨어뜨립니다.\n버튼은 누르지 않아도 됩니다.";
-                    string hands = t.triggerHidden || !(t.causation == EventCausation.Self || ExternalPress)
-                        ? "오른손 공구를 받침 위에 두고" : "오른손 공구는 받침 위에, 왼손은 버튼 위에 두고";
-                    _screen.ShowText($"{BlockLabel(t)}  {n + 1} / {total}", $"{where}\n{who}\n\n{hands}\n앞쪽의 빨간 표시를 보면 시작됩니다.",
+                    string hands = t.triggerHidden ? "오른손 공구를 받침 위에 두고" : "오른손 공구는 받침 위에, 왼손은 버튼 위에 두고";
+                    _screen.ShowText($"{BlockLabel(t)}  {n + 1} / {total}", $"{where}\n{who}\n\n{hands}\n" + (fixedCueTiming ? "앞쪽의 빨간 표시를 봐 주세요. 잠시 뒤 자동으로 시작됩니다." : "앞쪽의 빨간 표시를 보면 시작됩니다."),
                                      ReadyFooter());
                     break;
                 }
@@ -891,13 +917,15 @@ namespace HapticLens
             }
         }
 
-        static string BlockLabel(EventTrial t) =>
+        string BlockLabel(EventTrial t) =>
             t.kind == EventTrialKind.Practice ? "연습" : t.kind == EventTrialKind.Diagnostic ? "추가 시행" : t.kind == EventTrialKind.Detection ? "진동 탐지"
-            : t.round > 0 ? $"{t.round}라운드 {CauseLabel(t)}" : $"블록 {t.blockName}";
+            : t.round > 0 ? (MultiRound ? $"{t.round}라운드 " : "") + CauseLabel(t) : $"블록 {t.blockName}";
 
-        static string CauseLabel(EventTrial t) =>
-            t.causation == EventCausation.Self ? "직접 떨어뜨리기" + (t.triggerHidden ? " (버튼 없음)" : "")
-            : t.causation == EventCausation.External ? "자동 장치" + (t.triggerHidden ? " (버튼 없음)" : "")
+        bool MultiRound => _plan.Exists(x => x.round > 1);
+
+        string CauseLabel(EventTrial t) =>
+            t.causation == EventCausation.Self ? (mode == Mode.Pilot3 ? "직접 작동" : "직접 떨어뜨리기") + (t.triggerHidden ? " (버튼 없음)" : "")
+            : t.causation == EventCausation.External ? (mode == Mode.Pilot3 ? "자동 작동" : "자동 장치") + (t.triggerHidden ? " (버튼 없음)" : "")
             : "원인 모름";
 
         string IntroTitle(EventTrial t)
@@ -917,7 +945,7 @@ namespace HapticLens
                 int blocks = 0;
                 last = -1;
                 foreach (var x in _plan) if (x.kind == EventTrialKind.Main && x.block != last) { blocks++; last = x.block; }
-                return $"블록 {order} / {blocks}" + (t.round > 0 ? $"  ({t.round}라운드)" : "");
+                return $"블록 {order} / {blocks}" + (t.round > 0 && MultiRound ? $"  ({t.round}라운드)" : "") + (mode == Mode.Pilot3 ? $"  {CauseLabel(t)}" : "");
             }
             return t.kind == EventTrialKind.Diagnostic ? "추가 시행" : "진동 탐지";
         }
@@ -925,6 +953,21 @@ namespace HapticLens
         string IntroBody(EventTrial t)
         {
             var sb = new StringBuilder();
+            if (mode == Mode.Pilot3)
+            {
+                if (t.kind == EventTrialKind.Practice)
+                    sb.Append("실험 방식을 익히는 연습입니다. 직접 작동, 자동 작동, 원인 모름을 한 번씩 해 봅니다. 평가도 해 보지만 결과에는 쓰지 않습니다.\n\n");
+                sb.Append("철판 쪽에서는 세 가지 중 하나가 일어납니다. 구슬이 떨어져 철판에 한 번 부딪히거나, 망치가 철판을 여러 번 두드리거나, 철판 위의 기계가 잠시 돌아가며 떨립니다.\n\n");
+                if (t.kind != EventTrialKind.Practice)
+                    sb.Append(t.causation == EventCausation.Self
+                        ? "이번 블록: 직접 작동\n버튼의 노란 불이 켜지면 왼손 트리거를 당겨 장치를 작동시킵니다.\n"
+                        : t.causation == EventCausation.External
+                        ? "이번 블록: 자동 작동\n버튼에 파란 불이 켜지면 곧 장치가 레버를 눌러 스스로 작동합니다. 버튼은 누르지 않아도 됩니다.\n"
+                        : "이번 블록: 원인 모름\n버튼도 자동 장치도 없습니다. 언제 무슨 일이 일어날지 알 수 없으니, 앞쪽의 빨간 표시를 보며 기다려 주세요.\n");
+                sb.Append("가끔은 아무 일도 일어나지 않는 시행도 있습니다. 그런 때에도 느낀 그대로 답해 주세요.\n");
+                sb.Append("\n철판은 앞쪽이나 등 뒤쪽에 놓입니다. 등 뒤쪽일 때도 돌아보지 말고 앞쪽의 빨간 표시를 봐 주세요.\n오른손의 공구는 켜져 있을 때도 있고, 꺼져 있을 때도 있습니다.");
+                return sb.ToString();
+            }
             bool ballOnly = mode != Mode.Study1;
             string obj = ballOnly ? "구슬을" : "구슬이나 진자를", topic = ballOnly ? "구슬은" : "구슬이나 진자는";
             string lamp = t.triggerHidden ? "앞쪽 빨간 표시 옆의 노란 불" : "버튼의 노란 불";
@@ -1071,7 +1114,7 @@ namespace HapticLens
             GUILayout.EndHorizontal();
             GUILayout.BeginHorizontal();
             GUILayout.Label("", _style, GUILayout.Width(60f));
-            if (GUILayout.Toggle(mode == Mode.Pilot3, " Pilot 3 (108: Self/External/Unknown x vis x tool x impact+haptic/impact/none)", _style, GUILayout.Width(560f))) mode = Mode.Pilot3;
+            if (GUILayout.Toggle(mode == Mode.Pilot3, " Pilot 3 (108: Self/External/Unknown x vis x tool x event+haptic/event/none x ball/hammer/machine)", _style, GUILayout.Width(560f))) mode = Mode.Pilot3;
             GUILayout.EndHorizontal();
             GUILayout.BeginHorizontal();
             GUILayout.Label("", _style, GUILayout.Width(60f));

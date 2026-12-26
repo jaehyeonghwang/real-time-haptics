@@ -1,0 +1,14 @@
+﻿mode=Pilot
+participant=1
+group=1
+design=pilot: Disconnected, ball; rounds Self/External, External/Self, Self/External; Visibility x Device x EnvHaptics shuffled in each block of 8
+started=2026-12-26 16:54:32
+first_trial=1
+practice=True diagnostic=True detection=True
+baseline_sec=2.5 post_sec=2.5 auto_delay_sec=1-1.8
+gain=1 combine=Sum
+analysis=64x64 72.1006 Hz (every frame), kernel SecondDifference, filter delay 8.3333 ms, readback immediate; envelope floor 0.1
+vibration=phase-based: hand view (the power tool in the right hand, layer 30) and environment view (impact rig, layer 29); out = clamp01(g (gate_hand amp_hand + gate_env amp_env)) to the right controller
+sound=none
+item_realism=방금 상황에서 손에 느껴진 감각은 현실에서 같은 상황을 겪을 때와 얼마나 비슷했습니까? [0 전혀 비슷하지 않음 .. 100 매우 비슷함]
+item_detected=충격이 일어난 순간 손에서 진동을 느꼈습니까? [느꼈다 | 느끼지 못했다]
