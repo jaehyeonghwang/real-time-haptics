@@ -141,7 +141,9 @@ namespace HapticLens
 
             if (Algorithm == MotionAlgorithm.AccelerationPhase)
             {
-                float[] kernel = TemporalKernels.DifferenceOfGaussians(AnalysisRate, settings.motionFreqHz);
+                float[] kernel = settings.accelKernel == AccelKernel.SecondDifference
+                    ? TemporalKernels.SecondDifference()
+                    : TemporalKernels.DifferenceOfGaussians(AnalysisRate, settings.motionFreqHz);
                 KernelLength = kernel.Length;
                 FilterDelaySeconds = TemporalKernels.DoGDelaySeconds(KernelLength, AnalysisRate);
                 _kernel = new ComputeBuffer(KernelLength, 4);

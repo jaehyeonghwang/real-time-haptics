@@ -354,6 +354,10 @@ namespace HapticLens.EditorTools
             return root;
         }
 
+        /// <summary>The hand model of the region scenes, for other builders (same layer and look).</summary>
+        internal static Transform BuildHandModel(B.Palette p, Transform parent, string name, float gripRadius, bool left) =>
+            BuildHand(new Ctx { P = p }, parent, name, Vector3.zero, Quaternion.identity, gripRadius, left);
+
         static void Bone(Transform parent, string name, Vector3 a, Vector3 b, float d, Material mat)
         {
             Vector3 ab = b - a;

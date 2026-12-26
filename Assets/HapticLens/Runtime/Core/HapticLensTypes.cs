@@ -86,6 +86,16 @@ namespace HapticLens
         WholeObject,
     }
 
+    /// <summary>Temporal kernel of the acceleration mode.</summary>
+    public enum AccelKernel
+    {
+        /// <summary>HapticLens: centred difference of Gaussians sized by motionFreqHz (60 Hz, 8 Hz: 9 taps, 4 frames of delay).</summary>
+        DoG,
+        /// <summary>Second difference of the last three frames (1 -2 1): the shortest acceleration kernel, 1 frame of
+        /// delay, but no smoothing (more sensitive to aliasing and single-frame noise).</summary>
+        SecondDifference,
+    }
+
     public enum EnvelopeMode
     {
         /// <summary>Streaming version of create_hap_signal's min-max normalisation (sliding window).</summary>
@@ -108,6 +118,9 @@ namespace HapticLens
         [Tooltip("Acceleration mode: estimated motion frequency used to size the DoG kernel (HapticLens: 4 Hz). " +
                  "Higher values = shorter kernel = lower latency (kernel delay ~ 1 / (2 * motionFreq)).")]
         [Range(1f, 15f)] public float motionFreqHz = 4f;
+
+        [Tooltip("Acceleration mode: temporal kernel. DoG = HapticLens; SecondDifference = lowest latency (1 frame).")]
+        public AccelKernel accelKernel = AccelKernel.DoG;
 
         [Tooltip("Acceleration mode: phase_bound_perc of shift correction (HapticLens default 0.1).")]
         [Range(0f, 1f)] public float phaseBoundPerc = 0.1f;

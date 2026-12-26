@@ -38,6 +38,9 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/Experiment_Seongwon/Seongwon_Gym.unity
     guid: 8f99de3c635e17b44a9f21b32985fbf2
+  - enabled: 1
+    path: Assets/HapticLens/Scenarios/EventStudy.unity
+    guid: e5315fe3604181e4a9dfa1f00b3f6cbd
   m_configObjects:
     com.unity.xr.management.loader_settings: {fileID: 11400000, guid: c99b8870c4df2024fb38a0404b94f1aa, type: 2}
     com.unity.xr.openxr.settings4: {fileID: 11400000, guid: f91fbb6473fcbdf41a6d39a9fb584643, type: 2}

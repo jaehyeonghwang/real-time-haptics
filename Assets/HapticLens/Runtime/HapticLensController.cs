@@ -242,7 +242,7 @@ namespace HapticLens
         }
 
         string ConfigKey() =>
-            $"{mode}|{WantedViewCount}|{handCamera.resolution}|{handCamera.motionFreqHz}|{analysis.resolution}|{analysis.pyramid}|{analysis.algorithm}|{analysis.analysisRateHz}|{analysis.motionFreqHz}|" +
+            $"{mode}|{WantedViewCount}|{handCamera.resolution}|{handCamera.motionFreqHz}|{analysis.resolution}|{analysis.pyramid}|{analysis.algorithm}|{analysis.analysisRateHz}|{analysis.motionFreqHz}|{analysis.accelKernel}|" +
             $"{analysis.phaseBoundPerc}|{analysis.includeFinestLevelQuirk}|{analysis.linearLowHz}|{analysis.linearHighHz}|" +
             $"{analysis.referencePhaseUnwrap}|{analysis.amplitudeMask}";
 

@@ -31,10 +31,12 @@ namespace HapticLens
         {
             var font = Font.CreateDynamicFontFromOSFont(new[] { "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", "Noto Sans CJK KR", "Arial" }, 64);
             if (colorMaterial == null) colorMaterial = new Material(Shader.Find("Unlit/Color"));
+            _font = font;
+            _colorMaterial = colorMaterial;
 
             _root = new GameObject("[Experiment Screen]") { layer = UiLayer }.transform;
             _root.SetParent(parent, false);
-            Quad("Board", new Vector3(0f, 0f, 0.01f), new Vector2(1.2f, 0.74f), colorMaterial, Board);
+            _board = Quad("Board", new Vector3(0f, 0f, 0.01f), new Vector2(1.2f, 0.74f), colorMaterial, Board);
             _title = Text(font, "Title", new Vector3(0f, 0.31f, 0f), 0.0085f, TextAnchor.UpperCenter, new Color(1f, 0.85f, 0.35f));
             _body = Text(font, "Body", new Vector3(0f, 0.2f, 0f), 0.0062f, TextAnchor.UpperCenter, Color.white);
             _footer = Text(font, "Footer", new Vector3(0f, -0.3f, 0f), 0.0045f, TextAnchor.LowerCenter, new Color(0.65f, 0.67f, 0.7f));
@@ -56,6 +58,14 @@ namespace HapticLens
             _root.gameObject.SetActive(false);
         }
 
+        GameObject _board;
+
+        /// <summary>Shows or hides the dark board behind the text (off: only the text and the scale float in view).</summary>
+        public void SetBoard(bool on)
+        {
+            if (_board != null) _board.SetActive(on);
+        }
+
         public void Hide()
         {
             _root.gameObject.SetActive(false);
@@ -70,6 +80,7 @@ namespace HapticLens
             _body.text = Wrap(body, 30);
             _footer.text = footer;
             ShowScale(0, -1, null, null);
+            HideExtras();
         }
 
         /// <summary>A rating page: <paramref name="points"/> boxes, <paramref name="selected"/> highlighted (0-based).</summary>
@@ -79,6 +90,7 @@ namespace HapticLens
             _title.text = title;
             _body.text = Wrap(question, 26);
             _footer.text = footer;
+            HideExtras();
             ShowScale(points, selected, low, high);
         }
 
@@ -107,6 +119,103 @@ namespace HapticLens
             _high.text = Wrap(high ?? "", 8);
             _low.transform.localPosition = new Vector3(x0, y - 0.065f, 0f);
             _high.transform.localPosition = new Vector3(-x0, y - 0.065f, 0f);
+        }
+
+        // ------------------------------------------------------------------ slider and options (event study)
+
+        Transform _track, _knob;
+        TextMesh _value;
+        Transform[] _options = new Transform[0];
+        Renderer[] _optionRenderers = new Renderer[0];
+        TextMesh[] _optionTexts = new TextMesh[0];
+        Font _font;
+        Material _colorMaterial;
+
+        /// <summary>A continuous 0..100 scale: <paramref name="value"/> &lt; 0 = nothing chosen yet (no knob).</summary>
+        public void ShowSlider(string title, string question, float value, string low, string high, string footer)
+        {
+            ShowText(title, "", footer);
+            _body.text = Wrap(question, 26);
+            EnsureExtras();
+            HideExtras();
+            const float width = 0.9f, y = -0.08f;
+            _track.gameObject.SetActive(true);
+            _track.localPosition = new Vector3(0f, y, 0.005f);
+            _track.localScale = new Vector3(width, 0.018f, 1f);
+            bool has = value >= 0f;
+            _knob.gameObject.SetActive(has);
+            _value.gameObject.SetActive(true);
+            if (has)
+            {
+                float x = (Mathf.Clamp(value, 0f, 100f) / 100f - 0.5f) * width;
+                _knob.localPosition = new Vector3(x, y, 0.003f);
+                _value.text = Mathf.RoundToInt(value).ToString();
+            }
+            else _value.text = "-";
+            _value.transform.localPosition = new Vector3(0f, y + 0.1f, 0f);
+            _low.gameObject.SetActive(true);
+            _high.gameObject.SetActive(true);
+            _low.text = Wrap("0\n" + (low ?? ""), 9);
+            _high.text = Wrap("100\n" + (high ?? ""), 9);
+            _low.transform.localPosition = new Vector3(-0.5f * width, y - 0.04f, 0f);
+            _high.transform.localPosition = new Vector3(0.5f * width, y - 0.04f, 0f);
+        }
+
+        /// <summary>Up to 4 labelled choices side by side, <paramref name="selected"/> highlighted (0-based, -1 none).</summary>
+        public void ShowOptions(string title, string question, string[] labels, int selected, string footer)
+        {
+            ShowText(title, "", footer);
+            _body.text = Wrap(question, 26);
+            EnsureExtras();
+            HideExtras();
+            int n = Mathf.Min(labels.Length, _options.Length);
+            float w = n <= 2 ? 0.4f : n == 3 ? 0.33f : 0.26f, gap = 0.02f, y = -0.1f;
+            float x0 = -0.5f * (n * w + (n - 1) * gap) + 0.5f * w;
+            for (int i = 0; i < n; i++)
+            {
+                _options[i].gameObject.SetActive(true);
+                _optionTexts[i].gameObject.SetActive(true);
+                var p = new Vector3(x0 + i * (w + gap), y, 0.005f);
+                _options[i].localPosition = p;
+                _options[i].localScale = new Vector3(w, 0.14f, 1f);
+                _mpb.SetColor("_Color", i == selected ? Picked : Box);
+                _optionRenderers[i].SetPropertyBlock(_mpb);
+                _optionTexts[i].transform.localPosition = new Vector3(p.x, p.y, 0f);
+                _optionTexts[i].text = Wrap(labels[i], n <= 2 ? 12 : 8);
+                _optionTexts[i].color = i == selected ? Color.black : Color.white;
+            }
+        }
+
+        void EnsureExtras()
+        {
+            if (_track != null) return;
+            _track = Quad("Slider Track", Vector3.zero, Vector2.one, _colorMaterial, Box).transform;
+            _knob = Quad("Slider Knob", Vector3.zero, new Vector2(0.03f, 0.07f), _colorMaterial, Picked).transform;
+            _value = Text(_font, "Slider Value", Vector3.zero, 0.009f, TextAnchor.MiddleCenter, Picked);
+            _options = new Transform[4];
+            _optionRenderers = new Renderer[4];
+            _optionTexts = new TextMesh[4];
+            for (int i = 0; i < 4; i++)
+            {
+                var q = Quad($"Option {i + 1}", Vector3.zero, Vector2.one, _colorMaterial, Box);
+                _options[i] = q.transform;
+                _optionRenderers[i] = q.GetComponent<Renderer>();
+                _optionTexts[i] = Text(_font, $"Option Text {i + 1}", Vector3.zero, 0.0048f, TextAnchor.MiddleCenter, Color.white);
+            }
+            HideExtras();
+        }
+
+        void HideExtras()
+        {
+            if (_track == null) return;
+            _track.gameObject.SetActive(false);
+            _knob.gameObject.SetActive(false);
+            _value.gameObject.SetActive(false);
+            for (int i = 0; i < _options.Length; i++)
+            {
+                _options[i].gameObject.SetActive(false);
+                _optionTexts[i].gameObject.SetActive(false);
+            }
         }
 
         /// <summary>Keeps the board in front of the head (placed level at eye height, follows when the head turns away).</summary>

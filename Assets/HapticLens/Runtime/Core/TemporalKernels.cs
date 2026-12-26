@@ -47,6 +47,10 @@ namespace HapticLens
             return kernel;
         }
 
+        /// <summary>Second difference of the phase over the last three frames, normalised like the DoG (sum of |w| = 1).
+        /// Oldest sample first. Group delay: one frame.</summary>
+        public static float[] SecondDifference() => new[] { 0.25f, -0.5f, 0.25f };
+
         /// <summary>Group delay of the centred DoG kernel, in seconds.</summary>
         public static double DoGDelaySeconds(int kernelLength, double frameRate) => (kernelLength - 1) / 2.0 / frameRate;
 
