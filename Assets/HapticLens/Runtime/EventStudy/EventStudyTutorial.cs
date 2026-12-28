@@ -46,6 +46,7 @@ namespace HapticLens
 
         List<TutStep> TutorialSteps()
         {
+            if (IsExp1) return Exp1Steps();
             if (mode == Mode.Pilot3) return Pilot3Steps();
             if (mode == Mode.Exp2) return Exp2Steps();
             var steps = AllSteps();
@@ -94,7 +95,7 @@ namespace HapticLens
             var all = AllSteps();
             var rear = all.Find(x => x.scene == TutScene.AutoRear);
             rear.cycle = true;
-            rear.body = "어떤 시행에서는 장치가 등 뒤에 놓입니다.\n돌아보지 말고 앞의 빨간 표시를 계속 보세요.\n그때는 손의 진동으로만 느낄 수 있습니다.";
+            rear.body = "어떤 시행에서는 장치가 등 뒤에 놓입니다.\n돌아보지 말고 앞의 빨간 표시를 계속 보세요.\n장치가 작동해도 손에 진동이 오지 않을 수 있습니다.";
             return new List<TutStep>
             {
                 all.Find(x => x.title == "실험 방법 안내"),
@@ -112,10 +113,44 @@ namespace HapticLens
                 new TutStep { title = "원인 모름", scene = TutScene.Unknown, cycle = true, target = () => rig.plate,
                               body = "어떤 블록에서는 버튼도 파란 불도 없습니다.\n장치가 언제, 왜 작동하는지 알 수 없습니다.\n그냥 지켜보세요." },
                 rear,
-                new TutStep { title = "평가", body = "시행이 끝날 때마다 두 가지를 묻습니다.\n1. 손에 느껴진 감각이 현실과 얼마나 비슷했는지 (0~100)\n2. 공구 진동 말고, 철판 쪽 장치에서 온 진동을 느꼈는지 (예 / 아니오)\n진동이 없는 편이 더 현실적이었다면 1번에 높은 점수를 주어도 됩니다." },
+                RatingInstructions(),
                 all.Find(x => x.ratingDemo),
                 new TutStep { title = "준비 완료", body = "가끔은 아무 일도 일어나지 않는 시행도 있습니다.\n그런 때에도 느낀 그대로 답해 주세요.\n\n이제 시행을 시작합니다.\n잘 모르겠으면 실험자에게 물어보세요." },
             };
+        }
+
+        static TutStep RatingInstructions() => new TutStep
+        {
+            title = "평가",
+            body = "손에 진동이 없을 때도 같은 기준으로 답해 주세요.\n\n1. 진동의 유무와 세기를 포함해 손의 감각이 실제 상황과 얼마나 비슷했나요? (0~100)\n2. 공구 자체의 진동 외에 철판 쪽에서 온 진동을 손에서 느꼈나요? (예 / 아니오)"
+        };
+
+        List<TutStep> Exp1Steps()
+        {
+            var all = AllSteps();
+            bool rear = mode == Mode.RearPilot;
+            var steps = new List<TutStep>
+            {
+                new TutStep { title = "실험 방법 안내", body =
+                    (rear ? "장치는 항상 등 뒤에 있습니다." : "장치는 앞이나 등 뒤에 있습니다.") +
+                    "\n구슬이 떨어지거나 망치가 여러 번 철판을 치거나 기계가 돌아갑니다.\n오른손 트리거로 다음 안내를 보세요." },
+                all.Find(x => x.scene == TutScene.Motor)
+            };
+            if (!rear)
+                steps.Add(new TutStep { title = "직접 작동", scene = TutScene.SelfFront, cycle = true,
+                    target = () => monitor.countAnchor, needsDrop = true,
+                    body = "모니터와 왼쪽 버튼에 노란 불이 켜지면\n왼손 트리거를 당겨 장치를 작동시켜 보세요." });
+            steps.Add(new TutStep { title = "자동 작동과 숫자 예고", scene = rear ? TutScene.AutoRear : TutScene.AutoFront,
+                monitor = true, hideSource = true, cued = true, cycle = true, target = () => monitor.countAnchor,
+                body = "자동 작동에서는 버튼을 누르지 마세요.\n3, 2, 1 다음 박자에 첫 충격이 생기거나 기계가 작동합니다.\n고리는 어떤 장치가 작동할지 알려 주지 않습니다." });
+            steps.Add(new TutStep { title = "숫자 없이 자동 작동", scene = TutScene.AutoRear, monitor = true,
+                hideSource = true, cycle = true, target = () => monitor.icon.transform,
+                body = "돌아보지 말고 앞쪽 모니터를 보세요.\n숫자가 없어도 장치가 작동합니다.\n장치가 작동해도 손에 진동이 오지 않을 수 있습니다." });
+            steps.Add(RatingInstructions());
+            steps.Add(all.Find(x => x.ratingDemo));
+            steps.Add(new TutStep { title = "준비 완료",
+                body = "진동이 없는 쪽이 실제 상황에 가깝다면 높은 점수를 줄 수 있습니다.\n블록 사이에는 잠시 쉬어도 됩니다." });
+            return steps;
         }
 
         /// <summary>Experiment 2: the three events with their icons in front, the neutral ring, the countdown, then the devices behind.</summary>
@@ -136,24 +171,24 @@ namespace HapticLens
                 new TutStep { title = "알려 주지 않는 시행", scene = TutScene.AutoFront, monitor = true, hideSource = true, cycle = true, target = screen,
                               body = "빈 고리 모양이 나오면 어떤 장치가 작동할지\n알려 주지 않는 것입니다.\n세 장치 중 하나가 작동합니다." },
                 new TutStep { title = "카운트다운", scene = TutScene.AutoFront, monitor = true, cued = true, cycle = true, target = screen,
-                              body = "그림 아래에 3, 2, 1이 나오는 시행도 있습니다.\n1이 사라지는 순간 장치가 작동합니다.\n숫자가 없으면 언제 작동할지 알 수 없습니다." },
+                              body = "숫자 3, 2, 1이 1초 간격으로 깜박입니다.\n1 다음 박자에 첫 충격이 생기거나 기계가 돌기 시작합니다.\n숫자가 없으면 시점을 미리 알려 주지 않습니다." },
                 new TutStep { title = "등 뒤에 있는 장치", scene = TutScene.AutoRear, monitor = true, mix = true, cycle = true, target = screen,
-                              body = "실험에서는 장치가 항상 등 뒤에 있습니다.\n돌아보지 말고 앞쪽 모니터를 보세요.\n작동은 손의 진동으로만 느낄 수 있습니다." },
-                new TutStep { title = "평가", body = "시행이 끝날 때마다 두 가지를 묻습니다.\n1. 손에 느껴진 감각이 얼마나 현실적이었는지 (0~100)\n2. 공구 진동 말고 환경에서 온 진동을 느꼈는지 (예 / 아니오)" },
+                              body = "실험에서는 장치가 항상 등 뒤에 있습니다.\n돌아보지 말고 앞쪽 모니터를 보세요.\n그림과 숫자는 별개로 나옵니다. 장치가 작동해도 손에 진동이 오지 않을 수 있습니다." },
+                RatingInstructions(),
                 all.Find(x => x.ratingDemo),
                 new TutStep { title = "준비 완료", body = "실험은 두 라운드로 진행하고, 라운드 사이에 쉬는 시간이 있습니다.\n\n이제 시행을 시작합니다.\n잘 모르겠으면 실험자에게 물어보세요." },
             };
         }
 
-        /// <summary>Experiment 2 tutorial: the device works by itself, announced on the monitor; no lamp, no button.</summary>
-        void UpdateTutExp2(TutStep st, double now)
+        /// <summary>Automatic monitor tutorial, with or without the countdown.</summary>
+        void UpdateMonitorTutorial(TutStep st, double now)
         {
             if (!rig.Released && _tutCueAt < 0 && now >= _tutNext)
             {
                 bool known = st.mix ? UnityEngine.Random.value < 0.5f : !st.hideSource;
                 bool cued = st.mix ? UnityEngine.Random.value < 0.5f : st.cued;
                 double at = now + (cued ? 3.2 : UnityEngine.Random.Range(2f, 4.5f));
-                rig.ScheduleAuto(at - rig.FallSeconds, true, true);
+                rig.ScheduleAuto(at - rig.FallSeconds, true, !IsExp1);
                 if (monitor != null && st.monitor)
                 {
                     if (!monitor.gameObject.activeSelf) monitor.gameObject.SetActive(true);
@@ -219,14 +254,14 @@ namespace HapticLens
                 number = 0, blockName = "tutorial", kind = EventTrialKind.Practice, connectivity = EventConnectivity.Disconnected,
                 causation = scene == TutScene.SelfFront || scene == TutScene.SelfHidden ? EventCausation.Self
                           : scene == TutScene.Unknown ? EventCausation.Unknown : EventCausation.External,
-                triggerHidden = scene == TutScene.SelfHidden || scene == TutScene.Unknown || mode == Mode.Exp2,
-                visibility = scene == TutScene.AutoRear ? EventVisibility.OutOfView : EventVisibility.InView,
+                triggerHidden = scene == TutScene.SelfHidden || scene == TutScene.Unknown || (UsesMonitor && scene != TutScene.SelfFront),
+                visibility = scene == TutScene.AutoRear || mode == Mode.RearPilot ? EventVisibility.OutOfView : EventVisibility.InView,
                 device = scene == TutScene.Motor ? EventDeviceState.Operating : EventDeviceState.Idle,
                 environmentHaptics = scene != TutScene.Motor, stimulus = stim,
                 sound = mode == Mode.Pilot2, // the tutorial lets the participant hear the impact once
             };
             ConfigureRig(t);
-            if (monitor != null) monitor.Clear();
+            if (IsExp1 && scene == TutScene.SelfFront) monitor.Show(stim, false);
             haptics.ResetSignals();
             haptics.gateHand = scene == TutScene.Motor ? 1f : 0f;
             haptics.gateEnv = scene == TutScene.Motor ? 0f : 1f;
@@ -239,7 +274,7 @@ namespace HapticLens
             double now = Time.timeAsDouble;
 
             // the device: a drop every few seconds (automatic), or on the participant's left trigger
-            if (mode == Mode.Exp2 && st.scene != TutScene.None && st.scene != TutScene.Motor) UpdateTutExp2(st, now);
+            if (UsesMonitor && st.monitor) UpdateMonitorTutorial(st, now);
             else if (st.scene != TutScene.None && st.scene != TutScene.Motor)
             {
                 bool self = st.scene == TutScene.SelfFront || st.scene == TutScene.SelfHidden;
@@ -345,6 +380,7 @@ namespace HapticLens
             _pointer.font = font;
             go.GetComponent<MeshRenderer>().sharedMaterial = font.material;
             _pointer.text = "▼";
+            _pointer.color = new Color(1f, 0.78f, 0.2f); // the accent colour of the participant's screen
             _pointer.fontSize = 96;
             _pointer.characterSize = 0.0022f;
             _pointer.anchor = TextAnchor.LowerCenter;

@@ -1,5 +1,8 @@
 """Event study pilots: realism change from adding the environment haptic.
 
+Experiment 1 (E1v3): Self / AutoCued / AutoUncued x Visibility x Device x Stimulus x EnvHaptics.
+E1v3-rear is the rear-only pilot with the two automatic conditions. Match On/Off across blocks within
+each participant, then compare the cue effect at fixed device and stimulus.
 Pilot 1: Causation x Visibility x Device (tool Idle / Operating) x EnvHaptics.
 Pilot 1b: pilot 1 x drop button shown / hidden (blocked) x 3 rounds, Q1 realism, Q2 impact detection (yes / no): hit rate (EnvHaptics On) and false alarm
 rate (Off) per device state, realism by detection, and the pattern next to an earlier session (--compare).
@@ -10,16 +13,12 @@ No event) x Stimulus (Ball single impact / Hammer repeated impact / Machine cont
 realism, Q2 detection of a vibration from the plate side (an earlier version: 3 rounds, ball only). dR = Impact+Haptic - Impact only (env_haptics On / Off); the
 No impact trials stay out of dR and give a second false alarm rate (yes with nothing falling) and realism next to the
 other two event conditions.
-Experiment 2 (mechanism): Source information (Known / Unknown) x Temporal cue (Cued / Uncued) x Device x EnvHaptics x
-Stimulus, 2 rounds, all out of view and External, the env haptic always on (a first version also had Off trials):
-realism per Source x Cue (x Device) and the detection rate per Source x Cue (dR = On - Off when Off trials exist).
-
-For every context (Causation x Visibility x Device = 8) and every round (1..3, one repetition each):
-    dR = realism(EnvHaptics On) - realism(EnvHaptics Off)
-Then per context: mean dR over the 3 rounds, SD, and direction consistency (how many rounds have dR > 0 / < 0).
+Experiment 2 (E2v2): Known / Unknown x Cued / Uncued x Device x Stimulus x EnvHaptics. Two complementary
+blocks of 24 yield one On - Off pair per participant and cell. Legacy 96-trial sessions pair within rounds.
+Legacy all-On sessions describe On realism and hit rates only. Run different protocols separately.
 
 Input: one or more session folders written by EventStudyExperiment (P##_date/ with trials.csv) or trials.csv files.
-Uses Main trials with status 'done'; when a trial was aborted and redone, the last 'done' row counts.
+Pass resumed session fragments in order. The last 'done' row per participant and Main trial counts.
 
     python Tools/event_study/analyze_pilot.py <session folder or trials.csv> [...] [--out DIR] [--exclude-gaze]
     python Tools/event_study/analyze_pilot.py --simulate        # a made-up session, to check the script (labelled SIMULATED)
@@ -34,6 +33,7 @@ import pandas as pd
 
 ALL_FACTORS = ["causation", "trigger", "visibility", "device", "sound", "stimulus", "source_info", "temporal_cue"]
 CONTEXT = ["causation", "visibility", "device"]  # set from the data in main()
+EXP2_CONTEXT = ["source_info", "temporal_cue", "device", "stimulus"]
 
 
 def load(paths):
@@ -44,6 +44,10 @@ def load(paths):
             sys.exit(f"not found: {f}")
         d = pd.read_csv(f, encoding="utf-8-sig")
         d["source"] = os.path.dirname(os.path.abspath(f))
+        session = os.path.join(os.path.dirname(f), "session.txt")
+        if os.path.isfile(session):
+            with open(session, encoding="utf-8-sig") as meta:
+                d["_protocol"] = next((s.strip()[5:] for s in meta if s.startswith("mode=")), None)
         frames.append(d)
     return pd.concat(frames, ignore_index=True)
 
@@ -51,22 +55,63 @@ def load(paths):
 def clean(d, exclude_gaze):
     n0 = len(d)
     d = d[(d["kind"] == "Main") & (d["status"] == "done")].copy()
+    # Check versions before deduplicating. Subjects and trial numbers can recur in different studies.
+    versions = d["design_version"].fillna("legacy") if "design_version" in d else pd.Series("legacy", index=d.index)
+    if (versions.nunique() > 1 or ("_protocol" in d and d["_protocol"].nunique() > 1)
+            or any(k in d and d[k].notna().nunique() > 1 for k in ("source_info", "event_haptic"))):
+        sys.exit("Mixed experiments or design versions. Analyse each protocol separately.")
+    if "code" in d and d.groupby(["participant", "trial"]).code.nunique().gt(1).any():
+        sys.exit("Conflicting trial codes. Check participant numbers and resume settings.")
     d = d.drop_duplicates(["participant", "trial"], keep="last")
     d["realism"] = pd.to_numeric(d["realism"], errors="coerce")
     d = d.dropna(subset=["realism"])
     notes = [f"rows read {n0}, main trials done {len(d)}"]
     if "gaze_ok" in d:
-        bad = d["gaze_ok"].astype(str).str.lower().isin(["false", "0"])
+        bad = d["gaze_ok"].astype(str).str.lower().isin(["false", "0", "0.0"])
         notes.append(f"gaze check failed in {int(bad.sum())} trials" + (" (excluded)" if exclude_gaze else " (kept; --exclude-gaze drops them)"))
         if exclude_gaze:
             d = d[~bad]
+    if "impact_detected" in d:
+        # Missing or unrecognised responses cannot count as misses or correct rejections.
+        responses = d["impact_detected"].astype(str).str.strip().str.lower()
+        d["yes"] = responses.map({"예": 1., "아니오": 0., "아니요": 0., "yes": 1., "no": 0.})
     return d, notes
 
 
+def rendering_qc(d, out):
+    """Describe software output and viewport exposure. These are not motor or eye-tracking measurements."""
+    if "env_onset_s" not in d:
+        return
+    rows = []
+    for (participant, stimulus), g in d.groupby(["participant", "stimulus"]):
+        on = g.env_haptics.eq("On")
+        onset = g.env_onset_s.ge(0)
+        row = dict(participant=participant, stimulus=stimulus, n_trials=len(g), n_on=on.sum(),
+                   n_on_missing=(on & ~onset).sum(), n_off_with_output=(~on & onset).sum())
+        if "env_onset_error_ms" in g:
+            error = g.loc[on & onset, "env_onset_error_ms"].dropna()
+            row.update(n_early=error.lt(0).sum(), median_error_ms=error.median(),
+                       p95_abs_error_ms=error.abs().quantile(0.95))
+        if "clipped_frames" in g:
+            row["clipped_frames"] = g.clipped_frames.sum(min_count=1)
+        if "temporal_cue" in g and g.temporal_cue.notna().any():
+            cued = g[g.temporal_cue.eq("Cued")]
+            row["n_cued"] = len(cued)
+            if "digits_shown" in g and "digits_in_view" in g:
+                row.update(n_all_digits_shown=cued.digits_shown.eq(3).sum(),
+                           n_all_digits_in_view=cued.digits_in_view.eq(3).sum())
+            if "icon_in_view_s" in g:
+                row["mean_icon_or_ring_in_view_s"] = g.icon_in_view_s.mean()
+        rows.append(row)
+    pd.DataFrame(rows).to_csv(os.path.join(out, "rendering_qc.csv"), index=False)
+
+
 def delta(d, value="realism"):
-    """dR (On - Off of <value>) per participant x context x round."""
-    w = d.pivot_table(index=["source", "participant"] + CONTEXT + ["round"], columns="env_haptics", values=value, aggfunc="mean")
+    """Pair within participant across resumed session files. Round denotes the replication, not the block."""
+    w = d.pivot_table(index=["participant"] + CONTEXT + ["round"], columns="env_haptics", values=value, aggfunc="mean")
     w = w.rename(columns={"On": "r_on", "Off": "r_off"}).reset_index()
+    sources = d.groupby("participant")["source"].agg(lambda x: " | ".join(x.unique()))
+    w.insert(0, "source", w["participant"].map(sources))
     for c in ("r_on", "r_off"):
         if c not in w:
             w[c] = np.nan
@@ -79,8 +124,8 @@ def per_context(w):
         x = g["dR"].dropna()
         return pd.Series({
             "n_reps": len(x),
-            "r_off": g["r_off"].mean(),
-            "r_on": g["r_on"].mean(),
+            "r_off": g.loc[x.index, "r_off"].mean(),
+            "r_on": g.loc[x.index, "r_on"].mean(),
             "dR_mean": x.mean() if len(x) else np.nan,
             "dR_sd": x.std(ddof=1) if len(x) > 1 else np.nan,
             "n_pos": int((x > 0).sum()),
@@ -93,7 +138,7 @@ def per_context(w):
         t[c] = t[c].astype(int)
 
     def consistency(r):
-        if r.n_reps == 0:
+        if r.n_reps < 2:
             return ""
         if r.n_pos == r.n_reps:
             return "consistent +"
@@ -123,26 +168,105 @@ def across_participants(t):
     for key, g in t.groupby(CONTEXT):
         x = g["dR_mean"].dropna().to_numpy()
         row = dict(zip(CONTEXT, key))
-        row.update(n=len(x), dR_mean=x.mean(), dR_se=x.std(ddof=1) / np.sqrt(len(x)) if len(x) > 1 else np.nan)
+        row.update(n=len(x), dR_mean=x.mean() if len(x) else np.nan,
+                   dR_se=x.std(ddof=1) / np.sqrt(len(x)) if len(x) > 1 else np.nan)
         row["wilcoxon_p"] = stats.wilcoxon(x).pvalue if len(x) >= 5 and np.any(x != 0) else np.nan
         rows.append(row)
     return pd.DataFrame(rows)
 
 
-def detection(d, out, label):
-    """Pilot 1b: Q2 'did you feel a momentary impact vibration?' Hit = yes with EnvHaptics On, false alarm = yes with
-    Off; d' with the log-linear correction (counts + 0.5)."""
+def detection_rates(on, off):
+    """Use only answered trials. A log-linear correction cannot replace a missing condition."""
     from scipy.stats import norm
 
-    d = d[d["impact_detected"].notna()]  # sessions without Q2 (pilot 1) are left out here
-    d = d.assign(yes=(d["impact_detected"] == "예").astype(float))
+    h = (on.yes.sum() + 0.5) / (len(on) + 1)
+    f = (off.yes.sum() + 0.5) / (len(off) + 1)
+    return dict(n_on=len(on), hits=int(on.yes.sum()), hit_rate=on.yes.mean(),
+                n_off=len(off), false_alarms=int(off.yes.sum()), false_alarm_rate=off.yes.mean(),
+                d_prime=norm.ppf(h) - norm.ppf(f) if len(on) and len(off) else np.nan)
+
+
+def exp1_v3(d, out, rear_only):
+    """One On/Off pair per context and stimulus across blocks, including Self with no temporal_cue."""
+    auto = ["AutoCued", "AutoUncued"]
+    levels = {
+        "participant": d.participant.unique(),
+        "initiation": auto if rear_only else ["Self", *auto],
+        "visibility": ["OutOfView"] if rear_only else ["InView", "OutOfView"],
+        "device": ["Idle", "Operating"],
+        "stimulus": ["Ball", "Hammer", "Machine"],
+    }
+    required = [*levels, "round", "env_haptics", "event_haptic", "temporal_cue", "event_at", "go_at"]
+    missing = [c for c in required if c not in d]
+    if missing:
+        sys.exit("Missing E1v3 columns: " + ", ".join(missing))
+    for col, allowed in levels.items():
+        if not d[col].isin(allowed).all():
+            sys.exit(f"Invalid E1v3 {col}. Check the protocol and participant IDs.")
+    if not d["round"].eq(1).all() or d.duplicated([*levels, "env_haptics"]).any():
+        sys.exit("Repeated E1v3 cells or invalid round. Check participant IDs and resumed sessions.")
+    event = d.env_haptics.map({"On": "ImpactHaptic", "Off": "ImpactOnly"})
+    cue = d.initiation.map({"Self": "", "AutoCued": "Cued", "AutoUncued": "Uncued"})
+    if not event.eq(d.event_haptic).all() or not cue.eq(d.temporal_cue.fillna("")).all():
+        sys.exit("Inconsistent E1v3 haptic condition or cue labels.")
+    # The scheduled event is yoked across both automatic conditions and On/Off. Self is yoked
+    # by the go lamp, never by the participant's press or the actual event time.
+    keys = ["participant", "visibility", "device", "stimulus"]
+    self_trials = d.initiation.eq("Self")
+    for which, column in ((self_trials, "go_at"), (~self_trials, "event_at")):
+        rows = d[which]
+        t = pd.to_numeric(rows[column], errors="coerce")
+        valid = t.isin(range(3, 9)) if column == "event_at" else t.gt(0)
+        if (not valid.all() or d.loc[~which, column].notna().any()
+                or rows.groupby(keys)[column].nunique().gt(1).any()):
+            sys.exit(f"Invalid or mismatched E1v3 {column}. Check participant IDs and resumed sessions.")
+
+    # Explicitly include missing cells so interrupted recordings show zero coverage.
+    idx = pd.MultiIndex.from_product(levels.values(), names=list(levels))
+    pairs = d.pivot(index=list(levels), columns="env_haptics", values="realism").reindex(
+        index=idx, columns=["On", "Off"])
+    pairs["dR"] = pairs.On - pairs.Off
+    pairs.to_csv(os.path.join(out, "exp1_cells.csv"))
+    pairs["r_on"] = pairs.On.where(pairs.dR.notna())
+    pairs["r_off"] = pairs.Off.where(pairs.dR.notna())
+    context = ["participant", "initiation", "visibility", "device"]
+    for name, by in (("context", context), ("stimulus", ["participant", "stimulus"])):
+        summary = pairs.groupby(by).agg(n_on=("On", "count"), n_off=("Off", "count"), n_pairs=("dR", "count"),
+                                        r_on=("r_on", "mean"), r_off=("r_off", "mean"), dR=("dR", "mean"))
+        summary.to_csv(os.path.join(out, f"exp1_{name}_by_participant.csv"))
+        print(f"\nOn - Off by {name} (matched trials)")
+        print(summary.to_string())
+    if "yes" in d:
+        rows = []
+        for key, trials in d.groupby(context):
+            q = trials.dropna(subset=["yes"])
+            rates = detection_rates(q[q.env_haptics.eq("On")], q[q.env_haptics.eq("Off")])
+            rows.append(dict(zip(context, key), **rates))
+        pd.DataFrame(rows).to_csv(os.path.join(out, "exp1_detection.csv"), index=False)
+
+    # Subtract before averaging, so incomplete participants and unmatched stimuli cannot
+    # contribute artificial differences between conditions.
+    gains = pairs.dR.unstack("initiation")
+    cue_effect = (gains.AutoCued - gains.AutoUncued).unstack("visibility")
+    effect = cue_effect.OutOfView if rear_only else cue_effect.OutOfView - cue_effect.InView
+    by_device = effect.groupby(["participant", "device"]).agg(["size", "count", "mean"]).reset_index()
+    overall = effect.groupby("participant").agg(["size", "count", "mean"]).reset_index().assign(device="all")
+    contrasts = pd.concat([overall, by_device], ignore_index=True).rename(
+        columns={"size": "n_expected", "count": "n_matched", "mean": "matched_mean"})
+    contrasts["contrast"] = "rear_cue_effect" if rear_only else "rear_minus_front_cue_effect"
+    contrasts["complete_mean"] = contrasts.matched_mean.where(contrasts.n_matched == contrasts.n_expected)
+    contrasts.to_csv(os.path.join(out, "exp1_contrasts.csv"), index=False)
+    print("\nCue effect = dR(AutoCued) - dR(AutoUncued), matched by device and stimulus")
+    print(contrasts.to_string(index=False))
+
+
+def detection(d, out, label):
+    """Pilot 1b detection of an impact."""
+    d = d.dropna(subset=["yes"])
     rows = []
     for key, g in d.groupby("device"):
         on, off = g[g.env_haptics == "On"], g[g.env_haptics == "Off"]
-        h = (on.yes.sum() + 0.5) / (len(on) + 1)
-        f = (off.yes.sum() + 0.5) / (len(off) + 1)
-        rows.append(dict(device=key, n_on=len(on), hit_rate=on.yes.mean(), n_off=len(off), false_alarm_rate=off.yes.mean(),
-                         d_prime=norm.ppf(h) - norm.ppf(f)))
+        rows.append(dict(device=key, **detection_rates(on, off)))
     t = pd.DataFrame(rows)
     t.to_csv(os.path.join(out, "pilot_detection_by_device.csv"), index=False)
     print("\n" + label + "impact detection per device state (hit = yes when On, false alarm = yes when Off)")
@@ -160,29 +284,39 @@ def detection(d, out, label):
 def pilot3(d, out, label):
     """Pilot 3: realism per event condition, and Q2 per event condition (hit = Impact+Haptic, false alarm in Impact only
     and in No impact) per device state and per causal context. d' uses the Impact only false alarms."""
-    from scipy.stats import norm
-
     order = ["ImpactHaptic", "ImpactOnly", "NoImpact"]
-    r = d.pivot_table(index=CONTEXT, columns="event_haptic", values="realism", aggfunc="mean").reindex(columns=order)
-    r["dR_haptic"] = r["ImpactHaptic"] - r["ImpactOnly"]
-    r["dR_visual"] = r["ImpactOnly"] - r["NoImpact"]
+    # Subtract within each person's matched trials before pooling. Two incomplete participants
+    # must never make up one apparent On/Off pair.
+    pairs = d.pivot_table(index=["participant", "round"] + CONTEXT, columns="event_haptic",
+                          values="realism", aggfunc="mean").reindex(columns=order)
+    pairs["dR_haptic"] = pairs["ImpactHaptic"] - pairs["ImpactOnly"]
+    pairs["dR_visual"] = pairs["ImpactOnly"] - pairs["NoImpact"]
+    pairs["complete_triple"] = pairs[order].notna().all(axis=1)
+    coverage = pairs.groupby("participant")[order + ["dR_haptic", "dR_visual"]].count().add_prefix("n_")
+    coverage["n_complete_triples"] = pairs.groupby("participant").complete_triple.sum()
+    coverage.to_csv(os.path.join(out, "pilot3_coverage.csv"))
+    context = pairs.groupby(["participant", "causation", "visibility", "device"]).agg(
+        n_pairs=("dR_haptic", "count"), dR=("dR_haptic", "mean"))
+    context.to_csv(os.path.join(out, "exp1_context_by_participant.csv"))
+    print("\n" + label + "event counts and complete pairs by participant")
+    print(coverage.to_string())
+    r = pairs.groupby(["participant"] + CONTEXT).mean().groupby(CONTEXT).mean().drop(columns="complete_triple")
+    r["n_haptic_pairs"] = pairs.groupby(CONTEXT).dR_haptic.count()
+    r["n_visual_pairs"] = pairs.groupby(CONTEXT).dR_visual.count()
     r.to_csv(os.path.join(out, "pilot3_realism_by_event.csv"))
     print("\n" + label + "realism per event condition (dR_haptic = Impact+Haptic - Impact only, dR_visual = Impact only - No impact)")
     print(r.round(1).to_string())
-    if "impact_detected" not in d or not d["impact_detected"].notna().any():
+    if "yes" not in d or not d["yes"].notna().any():
         return
-    q = d[d["impact_detected"].notna()]
-    q = q.assign(yes=(q["impact_detected"] == "예").astype(float))
+    q = d.dropna(subset=["yes"])
     rows = []
-    for f in [x for x in ("device", "causation", "stimulus", "visibility") if x in q and q[x].nunique() > 1]:
+    for f in [x for x in ("device", "causation", "stimulus", "visibility") if x in q]:
         for lvl, g in q.groupby(f):
             n = {e: g[g.event_haptic == e] for e in order}
-            hit, fa = n["ImpactHaptic"], n["ImpactOnly"]
-            h = (hit.yes.sum() + 0.5) / (len(hit) + 1)
-            fr = (fa.yes.sum() + 0.5) / (len(fa) + 1)
-            rows.append(dict(factor=f, level=lvl, hit_rate=hit.yes.mean(), fa_impact_only=fa.yes.mean(),
-                             fa_no_impact=n["NoImpact"].yes.mean(), d_prime=norm.ppf(h) - norm.ppf(fr),
-                             n=len(g)))
+            rates = detection_rates(n["ImpactHaptic"], n["ImpactOnly"])
+            rates["fa_impact_only"] = rates.pop("false_alarm_rate")
+            rows.append(dict(factor=f, level=lvl, **rates, n_no_impact=len(n["NoImpact"]),
+                             fa_no_impact=n["NoImpact"].yes.mean(), n=len(g)))
     t = pd.DataFrame(rows)
     t.to_csv(os.path.join(out, "pilot3_detection.csv"), index=False)
     print("\n" + label + "impact detection: yes share per event condition (hit = Impact+Haptic; false alarms in Impact only and No impact)")
@@ -197,32 +331,57 @@ def pilot3(d, out, label):
     print(rb.round(1).to_string())
 
 
-def exp2(d, out, label):
-    """Experiment 2: realism per Source x Cue, alone and per device state, and detection per Source x Cue. With
-    EnvHaptics Off trials in the log (the first version) the measure is dR = realism(On) - realism(Off) and detection
-    has false alarms; the current version has the env haptic always on, so the measure is realism itself."""
-    from scipy.stats import norm
-
+def exp2_pairs(d):
+    """In E2v2, rounds are complementary time blocks. Each pair of blocks is a replication."""
     d = d.copy()
-    has_off = (d["env_haptics"] == "Off").any()
-    m = "dR" if has_off else "realism"
-    # one value per participant x source x cue x device x stimulus x round (dR: the On / Off pair), then averaged
-    keys = ["participant", "source_info", "temporal_cue", "device", "stimulus", "round"]  # sessions of one participant merge
-    w = d.pivot_table(index=keys, columns="env_haptics", values="realism", aggfunc="mean").reset_index()
-    for c in ("On", "Off"):
-        if c not in w:
-            w[c] = np.nan
-    w["v"] = w["On"] - w["Off"] if has_off else w["On"]
+    v2 = "design_version" in d and d["design_version"].eq("E2v2").all()
+    keys = ["participant", "round", *EXP2_CONTEXT]
+    if v2:
+        d["round"] = (d["round"] + 1) // 2
+        if "event_at" in d and d.groupby(keys).event_at.nunique().gt(1).any():
+            sys.exit("Mismatched E2v2 event times. Check participant IDs and resumed sessions.")
+    if d.duplicated([*keys, "env_haptics"]).any():
+        sys.exit("Repeated Experiment 2 cells. Check participant IDs and input design versions.")
+    return d, v2 or d.env_haptics.eq("Off").any()
+
+
+def exp2(d, pairs, paired, out, label):
+    """Experiment 2. Use only matched values for gains, but count every valid detection response."""
+    m = "dR" if paired else "realism"
+    w = pairs.drop(columns="source").rename(columns={"r_on": "On", "r_off": "Off"}).copy()
+    w["v"] = w.dR if paired else w.On
     w.to_csv(os.path.join(out, "exp2_cells.csv"), index=False)
 
+    cues = ["source_info", "temporal_cue"]
+    # Missing Off or On must not skew the baseline of a paired comparison.
+    w["r_off"] = w.Off.where(w.v.notna())
+    w["r_on"] = w.On.where(w.v.notna())
+    w["positive"] = (w.v > 0).astype(float).where(w.v.notna())
+    by_subject = w.groupby(["participant", *cues]).agg(
+        n_on=("On", "count"), n_off=("Off", "count"), n_pairs=("dR", "count"),
+        r_on=("r_on", "mean"), r_off=("r_off", "mean"), dR=("dR", "mean"))
+    # Show all four cells even when a recording stopped before a cue combination appeared.
+    idx = pd.MultiIndex.from_product([d.participant.unique(), ("Known", "Unknown"), ("Cued", "Uncued")],
+                                     names=["participant", *cues])
+    by_subject = by_subject.reindex(idx)
+    for col in ("n_on", "n_off", "n_pairs"):
+        by_subject[col] = by_subject[col].fillna(0).astype(int)
+    by_subject.to_csv(os.path.join(out, "exp2_source_cue_by_participant.csv"))
+    print("\n" + label + "source x cue per participant (E2v2 full coverage = 6 pairs per row)")
+    print(by_subject.to_string())
+
     def table(by, name, title):
-        agg = dict(n=("v", "count"), mean=("v", "mean"), sd=("v", "std"))
-        if has_off:
-            agg.update(r_off=("Off", "mean"), r_on=("On", "mean"), share_pos=("v", lambda x: (x > 0).mean()))
-        t = w.groupby(by).agg(**agg).reset_index()
-        t.to_csv(os.path.join(out, name), index=False)
+        # Equal weight per participant if gaze filtering or an interrupted session leaves missing pairs.
+        subjects = w.groupby(["participant"] + by)[["v", "r_off", "r_on", "positive"]].mean()
+        agg = dict(n_participants=("v", "count"), mean=("v", "mean"), sd=("v", "std"))
+        if paired:
+            agg.update(r_off=("r_off", "mean"), r_on=("r_on", "mean"), share_pos=("positive", "mean"))
+        t = subjects.groupby(by).agg(**agg)
+        t["n"] = w.groupby(by).v.count()
+        t["metric"] = m
+        t.to_csv(os.path.join(out, name))
         print("\n" + label + m + " " + title)
-        print(t.to_string(index=False))
+        print(t.to_string())
 
     table(["source_info"], "exp2_source.csv", "by source information")
     table(["temporal_cue"], "exp2_cue.csv", "by temporal cue")
@@ -232,20 +391,22 @@ def exp2(d, out, label):
     table(["device", "source_info", "temporal_cue"], "exp2_source_cue_by_device.csv", "by source x cue, per device state")
     table(["stimulus"], "exp2_stimulus.csv", "by stimulus")
 
-    # contrasts per participant (cell means first): Source effect, Cue effect, and their interaction
-    c = w.groupby(["participant", "device", "source_info", "temporal_cue"])["v"].mean().unstack(["source_info", "temporal_cue"])
+    # Match within person, device, stimulus and repetition before averaging.
+    c = w.pivot(index=["participant", "device", "stimulus", "round"], columns=cues, values="v")
+    c = c.reindex(columns=pd.MultiIndex.from_product([("Known", "Unknown"), ("Cued", "Uncued")]))
     rows = []
     for dev in [None] + sorted(w["device"].unique()):
-        g = c if dev is None else c.xs(dev, level="device", drop_level=False)
-        g = g.groupby("participant").mean()
+        g = c if dev is None else c[c.index.get_level_values("device") == dev]
+        # The two single-cue conditions can be compared even if a different condition is missing.
+        timing_vs_source = (g["Unknown", "Cued"] - g["Known", "Uncued"]).groupby("participant").mean()
+        g = g.dropna().groupby("participant").mean()
         kc, ku = g.get(("Known", "Cued")), g.get(("Known", "Uncued"))
         uc, uu = g.get(("Unknown", "Cued")), g.get(("Unknown", "Uncued"))
-        if any(x is None for x in (kc, ku, uc, uu)):
-            continue
         for name, x in (("source (Known - Unknown)", (kc + ku - uc - uu) / 2), ("cue (Cued - Uncued)", (kc + uc - ku - uu) / 2),
-                        ("source x cue", (kc - ku) - (uc - uu))):
+                        ("source x cue", (kc - ku) - (uc - uu)),
+                        ("timing only - source only", timing_vs_source)):
             x = x.dropna()
-            row = dict(device=dev or "all", contrast=name, n_participants=len(x), mean=x.mean())
+            row = dict(device=dev or "all", contrast=name, metric=m, n_participants=len(x), mean=x.mean())
             if len(x) >= 2:
                 from scipy import stats
                 row["t_p"] = stats.ttest_1samp(x, 0).pvalue
@@ -255,20 +416,16 @@ def exp2(d, out, label):
     print("\n" + label + f"contrasts on {m} (per participant, then averaged; p only with 2+ participants)")
     print(ct.to_string(index=False))
 
-    if "impact_detected" in d and d["impact_detected"].notna().any():
-        q = d[d["impact_detected"].notna()].assign(yes=lambda x: (x["impact_detected"] == "예").astype(float))
+    if "yes" in d and d["yes"].notna().any():
+        q = d.dropna(subset=["yes"])
         rows = []
         for key, g in q.groupby(["device", "source_info", "temporal_cue"]):
             on, off = g[g.env_haptics == "On"], g[g.env_haptics == "Off"]
-            h = (on.yes.sum() + 0.5) / (len(on) + 1)
-            f = (off.yes.sum() + 0.5) / (len(off) + 1)
-            row = dict(zip(["device", "source_info", "temporal_cue"], key), hit_rate=on.yes.mean(), n=len(g))
-            if has_off:
-                row.update(false_alarm_rate=off.yes.mean(), d_prime=norm.ppf(h) - norm.ppf(f))
-            rows.append(row)
+            rates = detection_rates(on, off) if paired else dict(n_on=len(on), hits=int(on.yes.sum()), hit_rate=on.yes.mean())
+            rows.append(dict(zip(["device", *cues], key), **rates, n=len(g)))
         t = pd.DataFrame(rows)
         t.to_csv(os.path.join(out, "exp2_detection.csv"), index=False)
-        print("\n" + label + "detection (hit = yes with On" + (", false alarm = yes with Off)" if has_off else "; all trials On)"))
+        print("\n" + label + "detection (hit = yes with On" + (", false alarm = yes with Off)" if paired else "; all trials On)"))
         print(t.round(2).to_string(index=False))
     if "event_at" in d and d["event_at"].notna().any():
         t = d.pivot_table(index=["temporal_cue", "event_at"], columns="env_haptics", values="realism", aggfunc="mean")
@@ -295,7 +452,7 @@ def compare(t, out, label):
 def extra_items(d, out, label):
     """Pilot 2 measures: awareness, attribution, appropriateness (when the log has them)."""
     keys = CONTEXT + ["env_haptics"]
-    if "impact_detected" in d and d["impact_detected"].notna().any():
+    if "yes" in d and d["yes"].notna().any():
         detection(d, out, label)
     if "awareness" in d:
         aw = d.assign(aware=(d["awareness"] == "알아챘다").astype(float))
@@ -340,7 +497,7 @@ def simulate3(path, seed=1):
                 gain = (30 if dv == "Idle" else 2) + (8 if cause == "Self" else -6 if cause == "Unknown" else 0) + (5 if st == "Machine" else 0)
                 score = base + (gain if e == "ImpactHaptic" else 0) + rng.normal(0, 8)
                 p_yes = (0.95 if dv == "Idle" else 0.45) if e == "ImpactHaptic" else (0.15 if e == "ImpactOnly" else 0.08)
-                rows.append(dict(participant=0, group=1, trial=n, block=block, block_name=cause, round=r,
+                rows.append(dict(participant=0, group=1, trial=n, block=block, block_name=cause, round=r, design_version="E1v2",
                                  kind="Main", code="", connectivity="Disconnected", causation=cause, visibility=v, device=dv,
                                  env_haptics="On" if e == "ImpactHaptic" else "Off", stimulus=st, sound="Off",
                                  trigger="Hidden" if cause == "Unknown" else "Shown", event_haptic=e, status="done",
@@ -352,17 +509,18 @@ def simulate3(path, seed=1):
 
 
 def simulate_exp2(path, seed=1):
-    """A made-up experiment 2 session (48 trials, env haptic always on): realism highest with a known source and a countdown,
-    mostly when the tool is off. Only for checking this script."""
+    """A made-up E2v2 session with complementary On/Off trials across the two blocks."""
     rng = np.random.default_rng(seed)
     rows, n = [], 0
+    offsets = {cue: rng.permutation([3, 4, 5, 6, 7, 8]) for cue in ("Cued", "Uncued")}
     for r in (1, 2):
         cells = []
-        for cue in ("Cued", "Uncued"):
+        for cue, times in offsets.items():
             for known in ("Known", "Unknown"):
-                times = rng.permutation([3, 4, 5, 6, 7, 8])
-                for (dv, st), t in zip([(dv, st) for dv in ("Idle", "Operating") for st in ("Ball", "Hammer", "Machine")], times):
-                    cells.append((known, cue, dv, "On", st, int(t)))
+                for i, dv in enumerate(("Idle", "Operating")):
+                    for j, st in enumerate(("Ball", "Hammer", "Machine")):
+                        on = (r + i + j + (known == "Known") + (cue == "Cued")) % 2
+                        cells.append((known, cue, dv, "On" if on else "Off", st, int(times[i * 3 + j])))
         rng.shuffle(cells)
         for known, cue, dv, e, st, t in cells:
             n += 1
@@ -370,7 +528,7 @@ def simulate_exp2(path, seed=1):
             gain *= 1.0 if dv == "Idle" else 0.3
             score = 30 + (35 if dv == "Operating" else 0) + (gain if e == "On" else 0) + rng.normal(0, 8)
             p_yes = (0.95 if dv == "Idle" else 0.6) if e == "On" else 0.05
-            rows.append(dict(participant=0, group=1, trial=n, block=r, block_name=f"R{r}", round=r, kind="Main", code="",
+            rows.append(dict(participant=0, group=1, trial=n, block=r, block_name=f"R{r}", round=r, kind="Main", code="", design_version="E2v2",
                              connectivity="Disconnected", causation="External", visibility="OutOfView", device=dv,
                              env_haptics=e, stimulus=st, sound="Off", trigger="Hidden",
                              event_haptic="ImpactHaptic" if e == "On" else "ImpactOnly",
@@ -417,7 +575,7 @@ def main():
 
     label = ""
     if a.simulate or a.simulate3 or a.simulate_exp2:
-        here = os.path.dirname(os.path.abspath(__file__))
+        here = a.out or os.path.dirname(os.path.abspath(__file__))
         a.paths = [simulate_exp2(os.path.join(here, "simulated_session_exp2")) if a.simulate_exp2
                    else simulate3(os.path.join(here, "simulated_session3")) if a.simulate3 else simulate(os.path.join(here, "simulated_session"))]
         label = "SIMULATED DATA (not a participant): "
@@ -430,35 +588,47 @@ def main():
     global CONTEXT
     CONTEXT = [c for c in ALL_FACTORS if c in d_all and d_all[c].nunique() > 1]
     is_exp2 = "source_info" in d_all and d_all["source_info"].notna().any()
-    if is_exp2 and not (d_all["env_haptics"] == "Off").any():
-        # experiment 2 with the env haptic always on: no On / Off pairs, only the experiment 2 tables
-        out = a.out or (a.paths[0] if os.path.isdir(a.paths[0]) else os.path.dirname(os.path.abspath(a.paths[0])))
-        os.makedirs(out, exist_ok=True)
-        pd.set_option("display.width", 160)
-        pd.set_option("display.float_format", lambda v: f"{v:6.1f}")
-        print(label + "; ".join(notes))
-        exp2(d_all, out, label)
+    out = a.out or (a.paths[0] if os.path.isdir(a.paths[0]) else os.path.dirname(os.path.abspath(a.paths[0])))
+    os.makedirs(out, exist_ok=True)
+    pd.set_option("display.width", 160)
+    pd.set_option("display.float_format", lambda v: f"{v:6.1f}")
+    version = d_all["design_version"].iat[0] if "design_version" in d_all else None
+    if version in ("E1v3", "E1v3-rear"):
+        print(f"{version}: " + "; ".join(notes))
+        exp1_v3(d_all, out, rear_only=version == "E1v3-rear")
+        rendering_qc(d_all, out)
         print(f"\ntables written to {out}")
         return
+    rendering_qc(d_all, out)
     has_event = "event_haptic" in d_all and d_all["event_haptic"].notna().any() and not is_exp2
     d = d_all
-    if has_event:
+    if is_exp2:
+        CONTEXT = EXP2_CONTEXT
+        d, paired = exp2_pairs(d_all)
+    elif has_event:
+        # Preserve the experimental factors even if a partial file contains only one level.
+        CONTEXT = [c for c in ALL_FACTORS if c in ("causation", "visibility", "device", "stimulus") or c in CONTEXT]
         if "trigger" in CONTEXT and (d_all.groupby("causation")["trigger"].nunique() <= 1).all():
             CONTEXT.remove("trigger")  # pilot 3: the button is hidden exactly in the Unknown blocks
         d = d_all[d_all["event_haptic"].fillna("") != "NoImpact"]  # dR: Impact+Haptic vs Impact only
         notes.append(f"No impact trials {len(d_all) - len(d)} (kept out of dR)")
+    print(label + "; ".join(notes))
+    if has_event and d.empty:
+        pilot3(d_all, out, label)
+        print("Only NoImpact trials are available. No On/Off comparisons.")
+        return
     w = delta(d)
+    if is_exp2:
+        exp2(d, w, paired, out, label)
+        if not paired:
+            print(f"\ntables written to {out}")
+            return
     t = per_context(w)
     m = marginals(w)
-    out = a.out or (a.paths[0] if os.path.isdir(a.paths[0]) else os.path.dirname(os.path.abspath(a.paths[0])))
-    os.makedirs(out, exist_ok=True)
     w.to_csv(os.path.join(out, "pilot_dR_by_round.csv"), index=False)
     t.to_csv(os.path.join(out, "pilot_dR_by_context.csv"), index=False)
     m.to_csv(os.path.join(out, "pilot_dR_marginals.csv"), index=False)
 
-    pd.set_option("display.width", 160)
-    pd.set_option("display.float_format", lambda v: f"{v:6.1f}")
-    print(label + "; ".join(notes))
     print("\n" + label + "dR = realism(On) - realism(Off), per context (mean of the rounds)")
     print(t[["participant"] + CONTEXT + ["n_reps", "r_off", "r_on", "dR_mean", "dR_sd", "direction"]].to_string(index=False))
     print("\n" + label + "dR by factor (all rounds and other factors pooled)")
@@ -471,8 +641,6 @@ def main():
     extra_items(d, out, label)
     if has_event:
         pilot3(d_all, out, label)
-    if is_exp2:
-        exp2(d_all, out, label)
     if t["source"].nunique() > 1:
         compare(t, out, label)
     print(f"\ntables written to {out}")

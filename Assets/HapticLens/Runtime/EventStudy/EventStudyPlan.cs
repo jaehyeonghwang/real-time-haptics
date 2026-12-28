@@ -13,7 +13,7 @@ namespace HapticLens
     /// <summary>Pilot 3: what happens at the event. NoImpact: nothing falls (catch trial).</summary>
     public enum EventHapticCondition { ImpactHaptic, ImpactOnly, NoImpact }
 
-    /// <summary>Where the plate is at the moment of impact: in front (in view) or behind (out of view, heard only).</summary>
+    /// <summary>Where the plate is at the moment of impact: in front (in view) or behind (out of view).</summary>
     public enum EventVisibility { InView, OutOfView }
 
     /// <summary>
@@ -50,8 +50,12 @@ namespace HapticLens
         public bool triggerHidden; // pilot 1b: the drop button on the left is not shown (the cue lamp is at the marker)
         public bool noImpact;   // pilot 3: nothing falls (Event-Haptic condition No Impact)
         public bool sourceKnown; // experiment 2: the monitor shows the icon of the source (else a neutral icon)
-        public bool temporalCue; // experiment 2: the monitor counts 3, 2, 1 before the event
-        public float eventAt;   // experiment 2: the event (impact / onset) this many seconds after the start (0 = not used)
+        public bool temporalCue; // automatic event with a visual countdown
+        public float eventAt;   // planned automatic impact / onset in seconds from trial start (0 for Self)
+        public bool exp1;       // 72-trial experiment 1 or its rear-only pilot
+        public float goAt;      // Self: when the yellow lamp invites a trigger press; actual impact is recorded separately
+
+        public string Initiation => !exp1 ? "" : causation == EventCausation.Self ? "Self" : temporalCue ? "AutoCued" : "AutoUncued";
 
         public EventHapticCondition EventHaptic => noImpact ? EventHapticCondition.NoImpact
             : environmentHaptics ? EventHapticCondition.ImpactHaptic : EventHapticCondition.ImpactOnly;
@@ -60,7 +64,10 @@ namespace HapticLens
         public bool HandHaptics => device == EventDeviceState.Operating;
         public bool Rated => kind != EventTrialKind.Detection;
 
-        public string Code =>
+        public string Code => exp1
+            ? $"E1-{Initiation}-{(visibility == EventVisibility.InView ? "In" : "Out")}-{device}-{(environmentHaptics ? "On" : "Off")}-{stimulus}-" +
+              (causation == EventCausation.Self ? $"Go{goAt:0}" : $"T{eventAt:0}")
+            :
             $"{(connectivity == EventConnectivity.Connected ? "Con" : "Dis")}-{(causation == EventCausation.Self ? "Self" : causation == EventCausation.External ? "Ext" : "Unk")}-" +
             $"{(visibility == EventVisibility.InView ? "In" : "Out")}-{device}-{(environmentHaptics ? "On" : "Off")}-{stimulus}" + (sound ? "-Snd" : "") + (triggerHidden && causation != EventCausation.Unknown && eventAt <= 0f ? "-NoBtn" : "") + (noImpact ? "-NoImpact" : "") +
             (eventAt > 0f ? $"-{(sourceKnown ? "Known" : "Unknown")}-{(temporalCue ? "Cued" : "Uncued")}-T{eventAt:0}" : "");
@@ -238,37 +245,146 @@ namespace HapticLens
             return plan;
         }
 
-        /// <summary>Williams design for 3 (rows 0-2 a Latin square, rows 3-5 its mirror): a participant takes 3 rows in a
-        /// row, so every context is in every position once per participant, and over two participants every context
-        /// follows every other equally often.</summary>
+        /// <summary>Williams design for 3, one row per participant for the 108-trial plan. Across six participants
+        /// every context occurs twice in each position and follows every other context twice.</summary>
         static readonly int[][] Williams3 = { new[] { 0, 1, 2 }, new[] { 1, 2, 0 }, new[] { 2, 0, 1 }, new[] { 2, 1, 0 }, new[] { 0, 2, 1 }, new[] { 1, 0, 2 } };
+
+        /// <summary>One-based assignment. Six rows for the full Exp 1 and legacy Pilot 3, two orders for the
+        /// rear-only pilot and Exp 2.</summary>
+        public static int StudyGroup(int participant, bool exp2) => (Math.Max(1, participant) - 1) % (exp2 ? 2 : Williams3.Length) + 1;
 
         /// <summary>Block order of a pilot 3 round, as context letters (S = Self, E = External, U = Unknown).</summary>
         public static string Pilot3Order(int participant, int round, int rounds = 1)
         {
-            var row = Williams3[((Math.Max(1, participant) - 1) * rounds + round) % 6];
+            var row = Williams3[((StudyGroup(participant, false) - 1) * rounds + round) % Williams3.Length];
             var sb = new StringBuilder();
             foreach (int k in row) sb.Append("SEU"[k]);
             return sb.ToString();
         }
 
-        /// <summary>Event times of experiment 2, seconds after the start of the trial.</summary>
+        /// <summary>Scheduled event or go-lamp times, seconds after the start of the trial.</summary>
         public static readonly float[] Exp2Times = { 3f, 4f, 5f, 6f, 7f, 8f };
 
+        /// <summary>Exp 1: Self, AutoCued and AutoUncued crossed with visibility, device, stimulus and environmental
+        /// vibration. The two automatic conditions are interleaved in AutoA and AutoB. The short pilot keeps only
+        /// rear automatic events. Every trial has an event, including trials with the environment vibration off.</summary>
+        public static List<EventTrial> MakeExp1(int participant, bool practice = true, bool rearPilot = false)
+        {
+            int p = Math.Max(1, participant);
+            int group = StudyGroup(p, rearPilot);
+            bool reverse = group % 2 == 0;
+            var plan = new List<EventTrial>();
+            if (practice)
+            {
+                for (int i = rearPilot ? 1 : 0; i < 3; i++)
+                for (int k = 0; k < 2; k++)
+                {
+                    var vis = rearPilot || k == 1 ? EventVisibility.OutOfView : EventVisibility.InView;
+                    var dev = (k == 1) ^ (i == 0) ? EventDeviceState.Operating : EventDeviceState.Idle;
+                    bool on = (k == 0) ^ (i == 2) ^ reverse;
+                    plan.Add(Exp1Cell(1, "P", i == 0, i == 1, vis, dev, on, Pilot3Stimuli[(2 * i + k) % 3], 4 + k));
+                }
+            }
+
+            int first = practice ? 2 : 1;
+            int selfPosition = rearPilot ? -1 : (group - 1) / 2;
+            int autoA = first + (selfPosition == 0 ? 1 : 0);
+            int autoB = first + (rearPilot || selfPosition == 2 ? 1 : 2);
+            // Each pair of participants shares the onset table and receives opposite first haptic assignments.
+            int pair = (p - 1) / 2;
+            var sections = new List<List<EventTrial>>();
+            Exp1Pair(sections, new Random(Seed(pair, 21)), autoA, autoB, false, rearPilot, reverse);
+            if (!rearPilot)
+                Exp1Pair(sections, new Random(Seed(pair, 22)), first + selfPosition, first + selfPosition, true, false, reverse);
+
+            // Shuffle each 12-trial Self half independently. If a previous section's tail blocks a valid next
+            // section, restart the whole main order with the same assignments and a fresh permutation.
+            var rng = new Random(Seed(p, 23));
+            int start = plan.Count;
+            for (int attempt = 0; attempt < 128; attempt++)
+            {
+                bool ok = true;
+                foreach (var section in sections)
+                    if (!TryStudyBlock(plan, section, rng, 64, rearPilot)) { ok = false; break; }
+                if (ok)
+                {
+                    for (int i = 0; i < plan.Count; i++)
+                    {
+                        var t = plan[i];
+                        t.number = i + 1;
+                        plan[i] = t;
+                    }
+                    return plan;
+                }
+                plan.RemoveRange(start, plan.Count - start);
+            }
+            throw new InvalidOperationException($"No valid Exp 1 order for P{p}, rear pilot {rearPilot}.");
+        }
+
+        static void Exp1Pair(List<List<EventTrial>> sections, Random rng, int first, int second, bool self, bool rearPilot, bool reverse)
+        {
+            var a = new List<EventTrial>();
+            var b = new List<EventTrial>();
+            var times = (float[])Exp2Times.Clone();
+            Shuffle(times, rng);
+            var flipped = Pilot3Stimuli[rng.Next(Pilot3Stimuli.Length)];
+            foreach (var vis in new[] { EventVisibility.InView, EventVisibility.OutOfView })
+            {
+                if (rearPilot && vis == EventVisibility.InView) continue;
+                var stimuli = (EventStimulus[])Pilot3Stimuli.Clone();
+                Shuffle(stimuli, rng);
+                // Each set of three times includes all stimuli and both device states. Each device × stimulus
+                // combination has a single planned time across the two cue levels and the On/Off twins.
+                for (int i = 0; i < times.Length; i++)
+                {
+                    var stim = stimuli[i % stimuli.Length];
+                    bool earlyGroup = i < stimuli.Length;
+                    var dev = earlyGroup ^ (stim == flipped) ? EventDeviceState.Operating : EventDeviceState.Idle;
+                    for (int c = 0; c < (self ? 1 : 2); c++)
+                    {
+                        bool cue = c == 1;
+                        bool on = earlyGroup ^ (vis == EventVisibility.OutOfView) ^ cue ^ reverse;
+                        a.Add(Exp1Cell(first, self ? "Self" : "AutoA", self, cue, vis, dev, on, stim, times[i]));
+                        b.Add(Exp1Cell(second, self ? "Self" : "AutoB", self, cue, vis, dev, !on, stim, times[i]));
+                    }
+                }
+            }
+            if (self)
+            {
+                int pos = sections.FindIndex(s => s[0].block > first);
+                if (pos < 0) pos = sections.Count;
+                sections.Insert(pos, a);
+                sections.Insert(pos + 1, b);
+            }
+            else { sections.Add(a); sections.Add(b); }
+        }
+
+        static EventTrial Exp1Cell(int block, string name, bool self, bool cue, EventVisibility vis,
+                                   EventDeviceState dev, bool on, EventStimulus stim, float time)
+        {
+            var t = Cell(block, name, name == "P" ? EventTrialKind.Practice : EventTrialKind.Main, EventConnectivity.Disconnected,
+                         self ? EventCausation.Self : EventCausation.External, vis, dev, on, stim);
+            t.round = name == "P" ? 0 : 1;
+            t.exp1 = true;
+            t.triggerHidden = !self;
+            t.temporalCue = cue;
+            t.goAt = self ? time : 0f;
+            t.eventAt = self ? 0f : time;
+            return t;
+        }
+
         /// <summary>
-        /// Experiment 2 (mechanism): External, out of view, disconnected, no sound, no No Impact trials, the drop button
-        /// hidden, no lamps. Source information (Known: the monitor shows the source's icon / Unknown: a neutral icon) x
-        /// Temporal cue (Cued: 3, 2, 1 on the monitor before the event / Uncued) x Device x Stimulus (ball, hammer,
-        /// machine) = 24, the environmental haptic always on; two rounds = 48 trials, each round ordered by the rules.
-        /// Event time 3-8 s after the start: in each round every (cue, source) group of six (device x stimulus) takes the
-        /// six times once, so each time comes twice per cue level, and equally often with both source levels. Practice: 4 trials, one per source x cue.
+        /// Experiment 2: a silent, disconnected external event always occurs behind the participant. Each pair of
+        /// rounds crosses source icon x countdown x device x stimulus x environmental haptics (48 trials). A situation
+        /// occurs once per round, with the same onset and opposite haptics in its paired round. Each source x cue
+        /// group has 3 On and 3 Off and uses the six onsets 3–8 s once each per round. Practice: 4 trials.
         /// </summary>
         public static List<EventTrial> MakeExp2(int participant, bool practice = true, int rounds = 2)
         {
             int p = Math.Max(1, participant);
             var plan = new List<EventTrial>();
-            var rng = new Random(unchecked(p * 7919 + 211));
             int block = 0;
+            bool reverseOrder = StudyGroup(p, true) == 2;
             if (practice)
             {
                 block++;
@@ -277,23 +393,43 @@ namespace HapticLens
                 var cued = new[] { true, false, true, false };
                 var times = new[] { 4f, 6f, 5f, 3f };
                 for (int k = 0; k < 4; k++)
-                    plan.Add(Exp2Cell(block, "P", EventTrialKind.Practice, known[k], cued[k], k % 2 == 0 ? EventDeviceState.Idle : EventDeviceState.Operating, true, stims[k], times[k], 0));
+                {
+                    var device = k % 2 == 0 ? EventDeviceState.Idle : EventDeviceState.Operating;
+                    bool on = (known[k] == cued[k]) ^ reverseOrder;
+                    plan.Add(Exp2Cell(block, "P", EventTrialKind.Practice, known[k], cued[k], device, on, stims[k], times[k], 0));
+                }
             }
             for (int r = 0; r < Math.Max(1, rounds); r++)
             {
                 block++;
                 var cells = new List<EventTrial>();
+                // Both rounds and both members of a participant pair share the assignment. Reverse On/Off with
+                // each round and each participant to balance order, while shuffling each block independently.
+                var rng = new Random(Seed((p - 1) / 2, r / 2 + 1));
+                bool reverse = reverseOrder ^ (r % 2 == 1);
                 foreach (bool cue in new[] { true, false })
-                foreach (bool known in new[] { true, false })
                 {
-                    var t = new List<float>(Exp2Times);
-                    for (int i = t.Count - 1; i > 0; i--) { int j = rng.Next(i + 1); (t[i], t[j]) = (t[j], t[i]); }
-                    int k = 0;
-                    foreach (var dev in new[] { EventDeviceState.Idle, EventDeviceState.Operating })
-                    foreach (var stim in Pilot3Stimuli)
-                        cells.Add(Exp2Cell(block, $"R{r + 1}", EventTrialKind.Main, known, cue, dev, true, stim, t[k++], r + 1));
+                    var times = (float[])Exp2Times.Clone();
+                    Shuffle(times, rng);
+                    // Each half of the shuffled times contains all three stimuli. One stimulus has the opposite
+                    // device assignment so neither device predicts haptics within a source × cue group.
+                    var flipped = Pilot3Stimuli[rng.Next(Pilot3Stimuli.Length)];
+                    foreach (bool known in new[] { true, false })
+                    {
+                        var stimuli = (EventStimulus[])Pilot3Stimuli.Clone();
+                        Shuffle(stimuli, rng);
+                        for (int i = 0; i < times.Length; i++)
+                        {
+                            var stim = stimuli[i % stimuli.Length];
+                            bool first = i < stimuli.Length;
+                            bool operating = first ^ (stim == flipped);
+                            bool on = first ^ known ^ reverse;
+                            var dev = operating ? EventDeviceState.Operating : EventDeviceState.Idle;
+                            cells.Add(Exp2Cell(block, $"R{r + 1}", EventTrialKind.Main, known, cue, dev, on, stim, times[i], r + 1));
+                        }
+                    }
                 }
-                AddShuffled(plan, cells, Seed(p, block));
+                AddStudyBlock(plan, cells, Seed(p, r + 1));
             }
             for (int i = 0; i < plan.Count; i++)
             {
@@ -340,7 +476,7 @@ namespace HapticLens
             }
             for (int r = 0; r < Math.Max(1, rounds); r++)
             {
-                var row = Williams3[((p - 1) * rounds + r) % 6];
+                var row = Williams3[((StudyGroup(p, false) - 1) * rounds + r) % Williams3.Length];
                 foreach (int k in row)
                 {
                     block++;
@@ -351,7 +487,7 @@ namespace HapticLens
                     foreach (EventHapticCondition ev in Enum.GetValues(typeof(EventHapticCondition)))
                     foreach (var stim in Pilot3Stimuli)
                         cells.Add(Pilot3Cell(block, rounds > 1 ? $"R{r + 1}-{cause}" : cause.ToString(), EventTrialKind.Main, cause, vis, dev, ev, stim, r + 1));
-                    AddShuffled(plan, cells, Seed(p, block));
+                    AddStudyBlock(plan, cells, Seed(p, practice ? block - 1 : block));
                 }
             }
             for (int i = 0; i < plan.Count; i++)
@@ -476,8 +612,81 @@ namespace HapticLens
                 device = dev, environmentHaptics = env, stimulus = stim,
             };
 
+        static void Shuffle<T>(T[] values, Random rng)
+        {
+            for (int i = values.Length - 1; i > 0; i--)
+            {
+                int j = rng.Next(i + 1);
+                (values[i], values[j]) = (values[j], values[i]);
+            }
+        }
+
+        // Current experiments use extra constraints and continue them across main block boundaries. Keep the
+        // older shuffle below for reproducibility of the legacy plans. Practice never changes the main order.
+        static void AddStudyBlock(List<EventTrial> plan, List<EventTrial> cells, int seed)
+        {
+            if (!TryStudyBlock(plan, cells, new Random(seed), 4096, false))
+                throw new InvalidOperationException($"No valid trial order for {cells[0].blockName}, seed {seed}.");
+        }
+
+        static bool TryStudyBlock(List<EventTrial> plan, List<EventTrial> cells, Random rng, int attempts, bool rearPilot)
+        {
+            int start = plan.Count;
+            var order = cells.ToArray();
+            // Restart the block on a dead end. An invalid schedule must never be used as a fallback.
+            for (int attempt = 0; attempt < attempts; attempt++)
+            {
+                Shuffle(order, rng);
+                for (int i = 0; i < order.Length; i++)
+                {
+                    int j = i;
+                    while (j < order.Length && !MayAppend(plan, order[j], rearPilot)) j++;
+                    if (j == order.Length) break;
+                    (order[i], order[j]) = (order[j], order[i]);
+                    plan.Add(order[i]);
+                }
+                if (plan.Count == start + order.Length) return true;
+                plan.RemoveRange(start, plan.Count - start);
+            }
+            return false;
+        }
+
+        static bool MayAppend(List<EventTrial> plan, EventTrial trial, bool rearPilot)
+        {
+            int n = plan.Count;
+            if (n == 0 || plan[n - 1].kind != EventTrialKind.Main) return true;
+            var prev = plan[n - 1];
+            if (trial.SameSituation(prev) || (trial.noImpact && prev.noImpact)) return false;
+            bool exp2 = !trial.exp1 && trial.eventAt > 0f;
+            if (trial.exp1)
+            {
+                // A matched On/Off pair is separated by at least five intervening main trials.
+                for (int i = n - 2; i >= 0 && n - i < 6 && plan[i].kind == EventTrialKind.Main; i--)
+                    if (trial.SameSituation(plan[i])) return false;
+                if (trial.eventAt + trial.goAt == prev.eventAt + prev.goAt) return false;
+            }
+            else if (exp2 && trial.eventAt == prev.eventAt) return false;
+            // Pilot 3 has three event conditions. Limit each to two consecutive trials, with single catches only.
+            if (!trial.exp1 && !exp2 && n >= 2 && plan[n - 2].kind == EventTrialKind.Main &&
+                trial.EventHaptic == prev.EventHaptic && trial.EventHaptic == plan[n - 2].EventHaptic) return false;
+            if (n < 3 || plan[n - 3].kind != EventTrialKind.Main) return true;
+            // Keep the original three-trial limit on runs without environmental haptics (including catch trials).
+            // Also constrain device, the two independent monitor cues in Exp 2, and visibility in Exp 1.
+            bool Run(Func<EventTrial, int> key)
+            {
+                int k = key(trial);
+                return key(prev) == k && key(plan[n - 2]) == k && key(plan[n - 3]) == k;
+            }
+            if (Run(t => t.environmentHaptics ? 1 : 0) || Run(t => (int)t.stimulus) || Run(t => (int)t.device)) return false;
+            if (trial.exp1)
+                return (rearPilot || !Run(t => (int)t.visibility)) &&
+                       (trial.causation == EventCausation.Self || !Run(t => t.causation == EventCausation.Self ? -1 : t.temporalCue ? 1 : 0));
+            return exp2 ? !Run(t => t.sourceKnown ? 1 : 0) && !Run(t => t.temporalCue ? 1 : 0)
+                        : !Run(t => (int)t.visibility);
+        }
+
         /// <summary>Fisher-Yates with the given seed, redrawn until the order keeps the rules (deterministic: the same
-        /// seed gives the same order). Blocks above 16 cells (pilot 3: 36), where a random draw almost never keeps the
+        /// seed gives the same order). Blocks above 16 cells, where a random draw almost never keeps the
         /// rules, are built trial by trial instead: a seeded depth-first search that tries the remaining cells in a
         /// shuffled order and backs up when a rule breaks. If neither finds an order the last draw is kept.</summary>
         static void AddShuffled(List<EventTrial> plan, List<EventTrial> cells, int seed)
@@ -621,13 +830,13 @@ namespace HapticLens
 
         public const string CsvHeader = "participant,group,trial,block,block_name,round,kind,code,connectivity,causation,visibility,device,env_haptics,stimulus,sound,trigger,event_haptic,source_info,temporal_cue,event_at";
 
-        public static void AppendCsv(StringBuilder sb, int participant, EventTrial t)
+        public static void AppendCsv(StringBuilder sb, int participant, EventTrial t, int group = 0)
         {
-            sb.Append(participant).Append(',').Append(Group(participant)).Append(',').Append(t.number).Append(',').Append(t.block).Append(',')
+            sb.Append(participant).Append(',').Append(group > 0 ? group : Group(participant)).Append(',').Append(t.number).Append(',').Append(t.block).Append(',')
               .Append(t.blockName).Append(',').Append(t.round).Append(',').Append(t.kind).Append(',').Append(t.Code).Append(',').Append(t.connectivity).Append(',')
               .Append(t.causation).Append(',').Append(t.visibility).Append(',').Append(t.device).Append(',')
               .Append(t.environmentHaptics ? "On" : "Off").Append(',').Append(t.stimulus).Append(',').Append(t.sound ? "On" : "Off").Append(',').Append(t.triggerHidden ? "Hidden" : "Shown").Append(',').Append(t.EventHaptic).Append(',')
-              .Append(t.eventAt > 0f ? (t.sourceKnown ? "Known" : "Unknown") : "").Append(',').Append(t.eventAt > 0f ? (t.temporalCue ? "Cued" : "Uncued") : "").Append(',')
+              .Append(!t.exp1 && t.eventAt > 0f ? (t.sourceKnown ? "Known" : "Unknown") : "").Append(',').Append(t.eventAt > 0f ? (t.temporalCue ? "Cued" : "Uncued") : "").Append(',')
               .Append(t.eventAt > 0f ? t.eventAt.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) : "");
         }
     }

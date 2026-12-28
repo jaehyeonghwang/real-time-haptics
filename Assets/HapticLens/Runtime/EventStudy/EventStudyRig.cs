@@ -24,6 +24,9 @@ namespace HapticLens
     /// </summary>
     public class EventStudyRig : MonoBehaviour
     {
+        // Only the moving plate is in the new experiments' phase image. The other
+        // parts of the apparatus remain visible to the participant on eventLayer.
+        public const int PlateLayer = 28;
         [Header("Participant")]
         public Camera head;
         public Transform leftHand, rightHand;
@@ -118,6 +121,7 @@ namespace HapticLens
         public double PlannedImpactTime => Released ? ReleaseTime + FirstImpactDelay : -1;
         public float MotorLevel { get; private set; }
         public bool AutoScheduled => _autoAt > 0;
+        public bool CueLit { get; private set; }
 
         public bool HeadOnFixation
         {
@@ -130,14 +134,13 @@ namespace HapticLens
         }
 
         /// <summary>The plate's centre inside the head camera's view (with a margin).</summary>
-        public bool PlateInView
+        public bool PlateInView => InHeadView(plate);
+
+        public bool InHeadView(Transform target)
         {
-            get
-            {
-                if (head == null || plate == null) return false;
-                var v = head.WorldToViewportPoint(plate.position);
-                return v.z > 0f && v.x > 0.03f && v.x < 0.97f && v.y > 0.03f && v.y < 0.97f;
-            }
+            if (head == null || target == null || !target.gameObject.activeInHierarchy) return false;
+            var v = head.WorldToViewportPoint(target.position);
+            return v.z > 0f && v.x > 0.03f && v.x < 0.97f && v.y > 0.03f && v.y < 0.97f;
         }
 
         /// <summary>Left hand on the drop button, right hand (the tool) over the tool rest.</summary>
@@ -177,7 +180,7 @@ namespace HapticLens
         readonly List<Impact> _impacts = new List<Impact>();
         Vector3 _ballStart, _plateRest, _housingRest, _capRest;
         double _pressedAt = -1;
-        Quaternion _plateRot, _housingRot, _flapRot, _latchRot, _pendulumRot, _armRot, _hammerRot, _machineRot;
+        Quaternion _plateRot, _housingRot, _flapRot, _latchRot, _pendulumRot, _armRot, _hammerRot, _machineRot, _rotorRest, _flywheelRest;
         Vector3 _machineRest;
         Color _cueColor = CueColor;
         TextMesh _status;
@@ -188,8 +191,8 @@ namespace HapticLens
         float FirstImpactDelay => Trial.stimulus == EventStimulus.Ball ? BallFallSec
             : Trial.stimulus == EventStimulus.Hammer ? hammerPeriod
             : Trial.stimulus == EventStimulus.Machine ? MachineOnset : pendulumSwingSec;
-        /// <summary>The machine's vibration counts as begun this long after the start (the "impact" of a machine trial).</summary>
-        const float MachineOnset = 0.05f;
+        // For the machine the start of the spin-up is the event, with no fall time.
+        const float MachineOnset = 0f;
         float BallFallSec => Mathf.Sqrt(2f * Mathf.Max(0.01f, _ballStart.y - ballRestY) / 9.81f);
 
         static readonly Color LampOff = new Color(0.15f, 0.15f, 0.16f);
@@ -210,6 +213,8 @@ namespace HapticLens
             if (autoArm != null) _armRot = autoArm.localRotation;
             if (hammer != null) _hammerRot = hammer.localRotation;
             if (machine != null) { _machineRest = machine.localPosition; _machineRot = machine.localRotation; }
+            if (machineRotor != null) _rotorRest = machineRotor.localRotation;
+            if (flywheel != null) _flywheelRest = flywheel.localRotation;
             if (buttonCap != null) _capRest = buttonCap.localPosition;
 
             if (statusAnchor != null)
@@ -292,6 +297,8 @@ namespace HapticLens
             if (frontStand != null) frontStand.SetActive(front && !connected);
             if (rearStand != null) rearStand.SetActive(!front && !connected);
             bool self = t.causation == EventCausation.Self, external = t.causation == EventCausation.External;
+            if (autoArm != null) autoArm.gameObject.SetActive(external);
+            if (autoLamp != null) autoLamp.gameObject.SetActive(external);
             SetLamp(autoLamp, external ? AutoColor : LampOff);
             if (ballAssembly != null) ballAssembly.SetActive(t.stimulus == EventStimulus.Ball || t.stimulus == EventStimulus.Pendulum);
             if (hammerAssembly != null) hammerAssembly.SetActive(t.stimulus == EventStimulus.Hammer);
@@ -310,6 +317,9 @@ namespace HapticLens
                 _status.gameObject.SetActive(!t.triggerHidden);
             }
             StopMotor(true);
+            _motorTime = 0;
+            if (flywheel != null) flywheel.localRotation = _flywheelRest;
+            if (motorHousing != null) motorHousing.SetLocalPositionAndRotation(_housingRest, _housingRot);
             Cue(false);
             ResetEvent();
         }
@@ -332,6 +342,7 @@ namespace HapticLens
             pendulum.localRotation = _pendulumRot * Quaternion.Euler(pendulumRaisedDeg, 0f, 0f);
             if (hammer != null) hammer.localRotation = _hammerRot;
             if (machine != null) machine.SetLocalPositionAndRotation(_machineRest, _machineRot);
+            if (machineRotor != null) machineRotor.localRotation = _rotorRest;
             if (autoArm != null) autoArm.localRotation = _armRot * Quaternion.Euler(autoArmParkedDeg, 0f, 0f);
         }
 
@@ -361,6 +372,7 @@ namespace HapticLens
         {
             _blinkUntil = -1;
             _cueOn = on;
+            CueLit = on;
             _cueColor = auto ? AutoColor : CueColor;
             SetLamp(cueLamp, LampOff);
             SetLamp(markerCueLamp, LampOff);
@@ -389,31 +401,31 @@ namespace HapticLens
 
         /// <summary>From the first impact (or the machine's onset) to the end of the event, seconds: the ball's last
         /// bounce, the hammer's last strike, the machine running down.</summary>
-        public float EventDurationSec
+        public float EventDurationSec => Duration(Trial.stimulus);
+        public float LongestEventSec => Mathf.Max(Duration(EventStimulus.Ball),
+            Mathf.Max(Duration(EventStimulus.Hammer), Duration(EventStimulus.Machine)));
+
+        float Duration(EventStimulus stimulus)
         {
-            get
+            switch (stimulus)
             {
-                switch (Trial.stimulus)
-                {
-                    case EventStimulus.Ball:
-                    {
-                        float t = BallFallSec, v = 9.81f * t, first = t;
-                        for (int k = 1; k < 4; k++) { v *= ballRestitution; t += 2f * v / 9.81f; }
-                        return t - first;
-                    }
-                    case EventStimulus.Hammer: return Mathf.Max(0, hammerStrikes - 1) * hammerPeriod;
-                    case EventStimulus.Machine: return Mathf.Max(0f, machineSec - MachineOnset);
-                    default: return 0.25f;
-                }
+                case EventStimulus.Ball:
+                    float r = ballRestitution;
+                    return 2f * BallFallSec * r * (1f + r + r * r);
+                case EventStimulus.Hammer: return Mathf.Max(0, hammerStrikes - 1) * hammerPeriod;
+                case EventStimulus.Machine: return Mathf.Max(0f, machineSec - MachineOnset);
+                default: return 0.25f;
             }
         }
 
         /// <summary>Opens the hopper (ball) or the latch (pendulum): the event starts now.</summary>
-        public void Release()
+        public void Release() => ReleaseAt(Time.timeAsDouble);
+
+        void ReleaseAt(double at)
         {
             if (Released) return;
             Released = true;
-            ReleaseTime = Time.timeAsDouble;
+            ReleaseTime = at;
             _impacts.Clear();
             if (Trial.stimulus == EventStimulus.Ball)
             {
@@ -457,7 +469,8 @@ namespace HapticLens
                     else if (!_autoRelease && lead < 0f) u = Mathf.Clamp01(1f + (float)lead / 0.5f);
                     autoArm.localRotation = _armRot * Quaternion.Euler(Mathf.Lerp(autoArmParkedDeg, autoArmPressDeg, Mathf.SmoothStep(0f, 1f, u)), 0f, 0f);
                 }
-                if (!Released && _autoRelease && now >= _autoAt) Release();
+                // Evaluate the animation at its scheduled time, even between two renders.
+                if (!Released && _autoRelease && now >= _autoAt) ReleaseAt(_autoAt);
             }
 
             UpdateEvent(now);
@@ -470,6 +483,7 @@ namespace HapticLens
             if (_cueOn && _blinkUntil > 0)
             {
                 bool lit = now >= _blinkUntil || (int)((_blinkUntil - now) * 8.0) % 2 == 0;
+                CueLit = lit;
                 SetLamp(ActiveCue, lit ? _cueColor : LampOff);
                 if (now >= _blinkUntil) _blinkUntil = -1;
             }
@@ -499,7 +513,9 @@ namespace HapticLens
             for (int k = 0; k < _impacts.Count; k++)
             {
                 var im = _impacts[k];
-                if (im.played || s < im.at) continue;
+                // Do not round elapsed time to float before comparing to the programmed
+                // instant. That can advance contact one capture at a frame boundary.
+                if (im.played || now < ReleaseTime + im.at) continue;
                 im.played = true;
                 _impacts[k] = im;
                 if (k == 0) ImpactTime = ReleaseTime + im.at;
@@ -511,7 +527,7 @@ namespace HapticLens
             float y = 0f, rx = 0f;
             foreach (var im in _impacts)
             {
-                float d = s - im.at;
+                float d = (float)(now - (ReleaseTime + im.at));
                 if (d < 0f) continue;
                 float e = im.strength * Mathf.Exp(-d / plateRingTau);
                 y += -amp * e * Mathf.Sin(2f * Mathf.PI * plateRingHz * d);

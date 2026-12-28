@@ -8,7 +8,7 @@ namespace HapticLens
     /// <summary>One analysis frame of <see cref="EventStudyHaptics"/>.</summary>
     public struct EventHapticsSample
     {
-        public double time;
+        public double time, sceneTime; // real time for analysis, Unity time for comparison with the rig
         public float sigHand, sigEnv;   // normalised phase signal of each view
         public float rawHand, rawEnv;   // before the per-view normalisation
         public float ampHand, ampEnv;   // after the envelope
@@ -16,7 +16,10 @@ namespace HapticLens
         public float output;            // what the right controller (the tool hand) got
         public float outputLeft;        // what the left controller got (impact only with envToLeftHand)
         public float frequencyHz;
-        public double latencyMs;        // capture to delivery
+        public double latencyMs;        // capture to software submission, excludes kernel and hardware
+        public float filterDelayMs;
+        public float mixBeforeClamp;
+        public bool clipped;
     }
 
     public enum EventHapticsCombine { Sum, Max }
@@ -27,14 +30,13 @@ namespace HapticLens
     /// <list type="bullet">
     /// <item>Hand: the power tool in the right hand (layer <see cref="handLayer"/>), the camera fixed to the tool, as in
     /// the Hand region: carrying or turning the tool is no motion, only its motor moves in the image.</item>
-    /// <item>Environment: the impact rig (plate, ball, pendulum; layer <see cref="eventLayer"/>), the camera fixed to the
+    /// <item>Environment: the vibrating plate (older pilots include the apparatus on eventLayer), the camera fixed to the
     /// rig, so the impact looks the same in front and behind, on the bench and on the stand.</item>
     /// </list>
-    /// Each view runs the unchanged HapticLens pipeline (DoG band, per-view sliding normalisation, envelope). The
-    /// condition only opens or closes the two gates; both signals are computed and logged in every trial:
-    /// <c>out = clamp01(gain * (gateHand * ampHand + gateEnv * ampEnv))</c> (Sum; Max takes the larger term instead),
-    /// sent to the right controller (the hand with the tool; the left one can be added). One vibration stream per
-    /// controller, summed here: the controller runtime would otherwise play only one of two clips.
+    /// Experiments 1 and 2 extract phase acceleration and an envelope from each view every frame.
+    /// The only manipulation is whether to include the plate signal for the entire trial.
+    /// Right = gain * (tool + On * plate). Left = gain * On * plate.
+    /// An idle tool and a stationary plate give zero naturally. No event times enter the renderer.
     /// </summary>
     [DefaultExecutionOrder(100)]
     public class EventStudyHaptics : MonoBehaviour
@@ -80,11 +82,17 @@ namespace HapticLens
         [Range(0f, 1f)] public float gateHand = 1f;
         [Range(0f, 1f)] public float gateEnv = 1f;
 
+        /// <summary>Experiments 1 and 2 use a fixed plate ROI. Older pilots include the apparatus.</summary>
+        public bool PlateOnly { get; set; }
+
         public event Action<EventHapticsSample> Sampled;
         public EventHapticsSample Last { get; private set; }
         public string LastError { get; private set; }
         /// <summary>Delay of the temporal kernel, ms (SecondDifference: one analysis frame).</summary>
-        public double FilterDelayMs => _views[0] != null ? _views[0].gpu.FilterDelaySeconds * 1000.0 : 0.0;
+        public double FilterDelayMs => _views[0] == null ? 0.0 :
+            analysis.algorithm == MotionAlgorithm.AccelerationPhase && RateHz > 0f
+                ? TemporalKernels.DoGDelaySeconds(_views[0].gpu.KernelLength, RateHz) * 1000.0
+                : _views[0].gpu.FilterDelaySeconds * 1000.0;
         /// <summary>Analysis rate in use (the display rate with everyFrame).</summary>
         public float RateHz { get; private set; }
         public RenderTexture HandImage => _rt[0];
@@ -100,12 +108,15 @@ namespace HapticLens
         sealed class Pending
         {
             public int epoch, remaining;
-            public double time;
-            public float period, rate;
+            public double time, sceneTime;
+            public float period, rate, handGate, envGate, gain, filterDelayMs;
+            public EventHapticsCombine combine;
             public bool failed;
-            public readonly float[][] stats = new float[2][];
+            public readonly float[][] stats = { new float[MotionStats.FloatCount], new float[MotionStats.FloatCount] };
         }
 
+        readonly Pending _immediate = new Pending();
+        readonly HapticFrame[] _frames = new HapticFrame[2];
         readonly View[] _views = new View[2];
         readonly RenderTexture[] _rt = new RenderTexture[2];
         Camera _cam;
@@ -207,7 +218,6 @@ namespace HapticLens
         /// the same state.</summary>
         public void ResetSignals()
         {
-            _epoch++;
             foreach (var v in _views)
             {
                 if (v == null) continue;
@@ -220,6 +230,7 @@ namespace HapticLens
 
         public void Silence()
         {
+            _epoch++; // never submit a pending frame after a reset, abort or end of trial
             foreach (var o in outputs)
                 if (o != null) o.Silence();
         }
@@ -244,21 +255,33 @@ namespace HapticLens
                 _accumulator = Mathf.Min(_accumulator - period, period);
             }
 
-            var p = new Pending { epoch = _epoch, time = Time.realtimeSinceStartupAsDouble, period = period, rate = 1f / period };
+            // The gates are trial constants. Keep the settings from the captured frame.
+            bool deferred = !immediateReadback && SystemInfo.supportsAsyncGPUReadback;
+            var p = deferred ? new Pending() : _immediate;
+            p.time = Time.realtimeSinceStartupAsDouble;
+            p.sceneTime = Time.timeAsDouble;
+            p.epoch = _epoch;
+            p.remaining = 2;
+            p.period = period;
+            p.rate = 1f / period;
+            p.filterDelayMs = (float)FilterDelayMs;
+            p.gain = gain;
+            p.combine = combine;
+            p.handGate = gateHand;
+            p.envGate = gateEnv;
             _cam.backgroundColor = background;
             Draw(0, handView, handFov, 1 << handLayer);
-            Draw(1, eventView, eventFov, 1 << eventLayer);
+            int plateMask = 1 << EventStudyRig.PlateLayer;
+            Draw(1, eventView, eventFov, PlateOnly ? plateMask : plateMask | (1 << eventLayer));
 
             var full = new RectInt(0, 0, analysis.Size, analysis.Size);
             _cmd.Clear();
             for (int i = 0; i < 2; i++)
             {
-                p.stats[i] = new float[MotionStats.FloatCount];
-                p.remaining++;
                 _views[i].gpu.EnqueueCapture(_cmd, _rt[i], HapticLensLens.SourceIsLinear);
                 _views[i].gpu.EnqueueAnalysis(_cmd, full, _views[i].extractor.WindowMin, false, 1f);
             }
-            if (!immediateReadback && SystemInfo.supportsAsyncGPUReadback)
+            if (deferred)
             {
                 for (int i = 0; i < 2; i++)
                 {
@@ -300,21 +323,19 @@ namespace HapticLens
 
         void Process(Pending p)
         {
-            var sig = new float[2];
-            var raw = new float[2];
-            var frames = new HapticFrame[2];
+            var frames = _frames;
             float rate = p.rate;
             for (int i = 0; i < 2; i++)
             {
                 var v = _views[i];
                 var stats = MotionStats.FromArray(p.stats[i], v.gpu.PixelCount);
-                v.extractor.Process(stats, extraction, p.time, out sig[i]);
-                raw[i] = v.extractor.LastRaw;
-                frames[i] = v.synth.Push(sig[i], p.time, rate, synthesis);
+                v.extractor.Process(stats, extraction, p.time, out var signal);
+                frames[i] = v.synth.Push(signal, p.time, rate, synthesis);
             }
-            float hand = gateHand * frames[0].amplitude, env = gateEnv * frames[1].amplitude;
-            float outAmp = Mathf.Clamp01(gain * (combine == EventHapticsCombine.Sum ? hand + env : Mathf.Max(hand, env)));
-            float outLeft = leftHandOutput ? outAmp : envToLeftHand ? Mathf.Clamp01(gain * env) : 0f;
+            float hand = p.handGate * frames[0].amplitude, env = p.envGate * frames[1].amplitude;
+            float mixed = p.gain * (p.combine == EventHapticsCombine.Sum ? hand + env : Mathf.Max(hand, env));
+            float outAmp = Mathf.Clamp01(mixed);
+            float outLeft = leftHandOutput ? outAmp : envToLeftHand ? Mathf.Clamp01(p.gain * env) : 0f;
             // carrier: from the stronger delivered term (the same rule as the region conditions)
             var lead = hand >= env ? frames[0] : frames[1];
 
@@ -347,12 +368,16 @@ namespace HapticLens
             var s = new EventHapticsSample
             {
                 time = p.time,
-                sigHand = sig[0], sigEnv = sig[1],
-                rawHand = raw[0], rawEnv = raw[1],
+                sceneTime = p.sceneTime,
+                sigHand = frames[0].signal, sigEnv = frames[1].signal,
+                rawHand = _views[0].extractor.LastRaw, rawEnv = _views[1].extractor.LastRaw,
                 ampHand = frames[0].amplitude, ampEnv = frames[1].amplitude,
-                gateHand = gateHand, gateEnv = gateEnv,
-                output = outAmp,
+                gateHand = p.handGate, gateEnv = p.envGate,
+                output = rightHandOutput ? outAmp : 0f,
                 outputLeft = outLeft,
+                mixBeforeClamp = mixed,
+                clipped = mixed > 1f,
+                filterDelayMs = p.filterDelayMs,
                 frequencyHz = lead.frequencyHz,
                 latencyMs = (deliver - p.time) * 1000.0,
             };
