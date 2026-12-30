@@ -1,0 +1,21 @@
+{
+    "name": "ZombieGame.Editor",
+    "rootNamespace": "ZombieGame.EditorTools",
+    "references": [
+        "ZombieGame.Runtime",
+        "HapticLens.Runtime",
+        "Unity.InputSystem",
+        "Unity.XR.Interaction.Toolkit",
+        "Unity.XR.CoreUtils",
+        "Unity.TextMeshPro"
+    ],
+    "includePlatforms": ["Editor"],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

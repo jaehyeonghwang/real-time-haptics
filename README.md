@@ -12,6 +12,7 @@ VR에서 **손에 쥔 물체를 매 프레임 추적**하면서, 그 물체(또�
 - 데모 씬: `Assets/HapticLens/Demo/HapticLensDemo.unity` — 어포던스가 다른 예시 물체 12종
 - 헤드셋 없이도 데스크톱 시뮬레이터로 바로 테스트 가능
 - [실험 1·2 진행 방법과 phase-based 렌더링 규칙](Tools/event_study/README.md)
+- [꼬마 좀비 묘지: 보이는 것만 진동하는 VR 총 게임](Tools/zombie_game/README.md)
 
 ---
 

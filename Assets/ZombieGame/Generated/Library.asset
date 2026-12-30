@@ -1,0 +1,223 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 963dab5fab776de4c923674357a5e20d, type: 3}
+  m_Name: Library
+  m_EditorClassIdentifier: ZombieGame.Runtime::ZombieGame.ZLibrary
+  normal:
+  - {fileID: 634726167894235756, guid: 2dd73c64f2117ba41b8c17f20e6bfc9a, type: 3}
+  - {fileID: 537000139348882347, guid: 51fb23fdd2b1b664b8cf505e57f5f173, type: 3}
+  - {fileID: 5272479833514027497, guid: ca64ccfd514cc4a4a87ff826905697aa, type: 3}
+  - {fileID: 277796727848329101, guid: 16dab7ddc22af344bbce90d703198bf6, type: 3}
+  kid:
+  - {fileID: 8240238877110720837, guid: 437d1ac587663154ebe899d696f6a573, type: 3}
+  - {fileID: 633210675662498926, guid: bea57fc906cc4a54d9adc525f177acc4, type: 3}
+  pumpkin:
+  - {fileID: 6110988970253557445, guid: 21fb1b43fd155f34c97781d934c48cc0, type: 3}
+  - {fileID: 916929558413474094, guid: dd46b5173f85b0b468b1c8350233a16c, type: 3}
+  big:
+  - {fileID: 3432829839367137358, guid: 70bf50cf8f499e04cbaa573a9ac2a184, type: 3}
+  ghost: {fileID: 6527030985110122975, guid: 1548f6385e0c98e4694f07c5704f844b, type: 3}
+  toy: {fileID: 2100000, guid: 1554940186c2e37488def30790fa9cf1, type: 2}
+  ghostly: {fileID: 2100000, guid: 598be0116d070594d9506262c4e9a18a, type: 2}
+  additive: {fileID: 2100000, guid: 369ae55b10934c444beea3f1f4b804ba, type: 2}
+  blend: {fileID: 2100000, guid: 9d2e664b6650edc47a2f9b9977fc7b36, type: 2}
+  text: {fileID: 2100000, guid: 32cce704e356b5c4bb640c9f1b82f1dc, type: 2}
+  textOver: {fileID: 2100000, guid: f0e494cce6b9c0347830dcde20239040, type: 2}
+  lens: {fileID: 4800000, guid: 0a09237408723c74e97294d8f44912b7, type: 3}
+  palette: {fileID: 2800000, guid: 95a2b68dc9aff344fb3dc4f834d8ce95, type: 3}
+  puff: {fileID: 4300000, guid: 752aec9bc15b50f47a7cc090959f211e, type: 2}
+  star: {fileID: -3290540087853845963, guid: 752aec9bc15b50f47a7cc090959f211e, type: 2}
+  heart: {fileID: 1047153854645014924, guid: 752aec9bc15b50f47a7cc090959f211e, type: 2}
+  cube: {fileID: 2415035363721732795, guid: 752aec9bc15b50f47a7cc090959f211e, type: 2}
+  splinter: {fileID: 1556816249047402625, guid: 752aec9bc15b50f47a7cc090959f211e, type: 2}
+  dart: {fileID: -560424735193519594, guid: 752aec9bc15b50f47a7cc090959f211e, type: 2}
+  casing: {fileID: -8119062715764556360, guid: 752aec9bc15b50f47a7cc090959f211e, type: 2}
+  petal: {fileID: 2975911012376070885, guid: 752aec9bc15b50f47a7cc090959f211e, type: 2}
+  glow: {fileID: 2800000, guid: f9e7db8162d24d245af6df4a80370be0, type: 3}
+  ring: {fileID: 2800000, guid: 1d46f3090a4b87d40aef76ab2e448978, type: 3}
+  burst: {fileID: 2800000, guid: 7286fced5d6273542909122bfff0a536, type: 3}
+  white: {fileID: 0}
+  font: {fileID: 11400000, guid: 4ed35b11d18d7f3499a0eb3838dcb750, type: 2}
+  sounds:
+  - name: pistol
+    clips:
+    - {fileID: 8300000, guid: ac094b0fcab5b3a4ca59ed8241fa1b5b, type: 3}
+    - {fileID: 8300000, guid: 09f243adf9a051e4cb1bd962d3bdeaaa, type: 3}
+    - {fileID: 8300000, guid: 7b4bde20136e4b44f93973723667da34, type: 3}
+    volume: 0.95
+  - name: mg
+    clips:
+    - {fileID: 8300000, guid: ad5441b6a14363a4188dffbe4bc61f67, type: 3}
+    - {fileID: 8300000, guid: 37ab2a01520befb4a8a1e466906e5150, type: 3}
+    - {fileID: 8300000, guid: 7af0d2e43e5daa840857da455228822f, type: 3}
+    - {fileID: 8300000, guid: d59fe08f92007694dbebfd1e2ce9e2fc, type: 3}
+    volume: 0.75
+  - name: groan
+    clips:
+    - {fileID: 8300000, guid: f56204d4c6fdbdb40aecbc3601faaad0, type: 3}
+    - {fileID: 8300000, guid: 0adcc5953290a5249a5f55074aef80c1, type: 3}
+    - {fileID: 8300000, guid: 3dff940ca5adb1a43badb8bb25739e4c, type: 3}
+    - {fileID: 8300000, guid: 20060de3367000246831e0a51e933aaf, type: 3}
+    volume: 0.75
+  - name: hurt
+    clips:
+    - {fileID: 8300000, guid: 5be607d4b3812d940a7f485e8bc26d97, type: 3}
+    - {fileID: 8300000, guid: 833c8cfb0cda51c4f99d5ba849485df2, type: 3}
+    - {fileID: 8300000, guid: b8d906d168e9e4e4cae65f080d58d2a6, type: 3}
+    volume: 0.8
+  - name: die
+    clips:
+    - {fileID: 8300000, guid: 113c69bde226f5c47b8b11cc535cde23, type: 3}
+    - {fileID: 8300000, guid: 1daf52e776b39fb49ae010979b6ee293, type: 3}
+    - {fileID: 8300000, guid: c2bd2a2392c2aa64292c9225ed37cfee, type: 3}
+    volume: 0.9
+  - name: attack
+    clips:
+    - {fileID: 8300000, guid: 370c43b29cecc74439a3a7dea45a59ec, type: 3}
+    - {fileID: 8300000, guid: e7710671bb32efe41b885b846e77c19a, type: 3}
+    volume: 0.9
+  - name: rise
+    clips:
+    - {fileID: 8300000, guid: 7edf7274537f6234d8f718724f5ad495, type: 3}
+    volume: 0.8
+  - name: pop
+    clips:
+    - {fileID: 8300000, guid: df8146ccfe574f842ab51aa7d355ac6f, type: 3}
+    - {fileID: 8300000, guid: 8fc51989d2bd19a42a7a4c8a87a71b24, type: 3}
+    - {fileID: 8300000, guid: 6f567bf04b9263448819d8127ce68761, type: 3}
+    volume: 0.9
+  - name: headshot
+    clips:
+    - {fileID: 8300000, guid: ee36ef4b01ba9cb49aa4236fe2c235e5, type: 3}
+    volume: 0.8
+  - name: blip
+    clips:
+    - {fileID: 8300000, guid: ec2d372d714ce3b4aa081b559637a99e, type: 3}
+    volume: 0.6
+  - name: ghost
+    clips:
+    - {fileID: 8300000, guid: 77347ee78c278a14bb3ab3c4d30827ce, type: 3}
+    volume: 0.7
+  - name: bonk
+    clips:
+    - {fileID: 8300000, guid: cf93901d95c79064f94be2578697b3a7, type: 3}
+    volume: 1
+  - name: owl
+    clips:
+    - {fileID: 8300000, guid: dd02f9c7e9c1edb4da8711a139996ac1, type: 3}
+    volume: 0.6
+  - name: hit
+    clips:
+    - {fileID: 8300000, guid: 44da883c24944fd459e0f17305a8cda9, type: 3}
+    - {fileID: 8300000, guid: 16bbc8b42d694ac4b9727a902e8225aa, type: 3}
+    - {fileID: 8300000, guid: 6a4344bfa951b6042b860b7485ff6f5f, type: 3}
+    - {fileID: 8300000, guid: 123046d473198b442afb269dfd188848, type: 3}
+    volume: 0.8
+  - name: wood
+    clips:
+    - {fileID: 8300000, guid: 16bcac64b20bf1d4db04a2c3f70a587c, type: 3}
+    - {fileID: 8300000, guid: a731361ff37b3694d800113c36021182, type: 3}
+    - {fileID: 8300000, guid: 09826d057f17dda409cae7e4de605cde, type: 3}
+    - {fileID: 8300000, guid: f1549189a1b4b144784b6afb2241f415, type: 3}
+    - {fileID: 8300000, guid: 2eec028a3d70fbc4aae130643354f4df, type: 3}
+    volume: 1
+  - name: plank
+    clips:
+    - {fileID: 8300000, guid: 7f360e25d76686e4697064e6810edb76, type: 3}
+    - {fileID: 8300000, guid: 38262eaa520b5424a837bfc2570fc91f, type: 3}
+    - {fileID: 8300000, guid: 971839700bf10ea40945654178649201, type: 3}
+    volume: 0.7
+  - name: crack
+    clips:
+    - {fileID: 8300000, guid: 79e57613a3ed71b41af0cb102d9b4620, type: 3}
+    - {fileID: 8300000, guid: e0777b877e9594e4c9f6fbf4fa58951f, type: 3}
+    volume: 1
+  - name: dirt
+    clips:
+    - {fileID: 8300000, guid: 615d05bf210566c4897a8673925564b2, type: 3}
+    - {fileID: 8300000, guid: adfb3597e7efdf645b25dc6033b17018, type: 3}
+    - {fileID: 8300000, guid: cd561616bc93df343910114b5e6969ca, type: 3}
+    - {fileID: 8300000, guid: 4599c41116bf0ce4eade134caaccfe3b, type: 3}
+    - {fileID: 8300000, guid: f1f7cbf32173edb4ab292398ed16c23f, type: 3}
+    volume: 0.7
+  - name: step
+    clips:
+    - {fileID: 8300000, guid: 29ed33798c796954daf67adb42d8eb2a, type: 3}
+    - {fileID: 8300000, guid: 7555422efd5c1324cb53944d98447e8c, type: 3}
+    - {fileID: 8300000, guid: c8383d43c9faa824590ae572b450fc4d, type: 3}
+    volume: 0.6
+  - name: casing
+    clips:
+    - {fileID: 8300000, guid: 34b7bb7435420a548b604f0b9ece99b6, type: 3}
+    - {fileID: 8300000, guid: 651aafd7a178b3442860df2e5f01aa69, type: 3}
+    - {fileID: 8300000, guid: e47b79e0d1debbc4b850700804268801, type: 3}
+    volume: 0.5
+  - name: magout
+    clips:
+    - {fileID: 8300000, guid: 29be3b2c069bb6547a22eb7ff50969ba, type: 3}
+    volume: 0.7
+  - name: magin
+    clips:
+    - {fileID: 8300000, guid: 061a354c7348f214887ee9723e955c90, type: 3}
+    volume: 0.8
+  - name: rack
+    clips:
+    - {fileID: 8300000, guid: aeedc4186e826db44930fa72d7735fb0, type: 3}
+    - {fileID: 8300000, guid: 7179864b5890e204ca79aa001b59a475, type: 3}
+    volume: 0.8
+  - name: empty
+    clips:
+    - {fileID: 8300000, guid: 46bdaf9f38a28504cbe123145c5597ce, type: 3}
+    volume: 0.8
+  - name: switch
+    clips:
+    - {fileID: 8300000, guid: ab34bd5e01250024ba3ddbc485d064da, type: 3}
+    - {fileID: 8300000, guid: 347e1f768f7a8324383532b74b2c2860, type: 3}
+    volume: 0.8
+  - name: toggle
+    clips:
+    - {fileID: 8300000, guid: 7c4b00a4a1d7795469580e4ac40bf4a0, type: 3}
+    volume: 0.8
+  - name: pumpkin
+    clips:
+    - {fileID: 8300000, guid: f7e8a4e4ab9f58a45a4ef8afb4dcf4a0, type: 3}
+    - {fileID: 8300000, guid: d2677622038e2d14f8c892ecec30e284, type: 3}
+    - {fileID: 8300000, guid: 5595a4cb9ab1c8349807f25d8a47fcac, type: 3}
+    volume: 0.9
+  - name: boom
+    clips:
+    - {fileID: 8300000, guid: 392ac306812d2c642b12e43db90cbefa, type: 3}
+    volume: 0.8
+  - name: thump
+    clips:
+    - {fileID: 8300000, guid: 6bc7008b104f903409fb1ac25260c13a, type: 3}
+    volume: 1
+  - name: start
+    clips:
+    - {fileID: 8300000, guid: dcb24f2870ea84645a544a5171993dde, type: 3}
+    volume: 0.9
+  - name: wave
+    clips:
+    - {fileID: 8300000, guid: a00c7a6ddd0ad094bba0a3f5f4170f21, type: 3}
+    volume: 0.8
+  - name: clear
+    clips:
+    - {fileID: 8300000, guid: 3ec4e95591d96cb48b3bced7680b1806, type: 3}
+    volume: 0.9
+  - name: win
+    clips:
+    - {fileID: 8300000, guid: a87eb9090f289344080dcedbb828ea69, type: 3}
+    volume: 0.9
+  - name: over
+    clips:
+    - {fileID: 8300000, guid: 260ba3fdb202b964094a062b3db2643d, type: 3}
+    volume: 0.9

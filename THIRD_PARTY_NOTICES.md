@@ -36,3 +36,15 @@ SOFTWARE.
 
 XR Interaction Toolkit Starter Assets (`Assets/Samples/`) are imported from the Unity package
 `com.unity.xr.interaction.toolkit` and are covered by the Unity Companion License.
+
+## Zombie game (`Assets/ZombieGame/`)
+
+Models, particle textures and part of the sounds in `Assets/ZombieGame/ThirdParty/Kenney/` are by Kenney
+(https://kenney.nl): Graveyard Kit 5.0, Blaster Kit 2.1, Particle Pack 1.1, Impact Sounds 1.0, Interface Sounds 1.0,
+Sci-Fi Sounds 1.0 and Music Jingles. All of them are released under Creative Commons Zero (CC0 1.0); the licence file of
+each pack is kept next to its files. The meshes, prefabs and palette in `Assets/ZombieGame/Generated/` and
+`Assets/ZombieGame/Art/` are partly derived from these packs.
+
+The font in `Assets/ZombieGame/ThirdParty/Jua/` is Jua, Copyright 2018 The Jua Project Authors, licensed under the SIL Open
+Font License 1.1 (`OFL.txt` in the same folder). The font atlas in `Assets/ZombieGame/Generated/` is generated from it and
+stays under the same licence.
